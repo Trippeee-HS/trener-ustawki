@@ -1,4 +1,4 @@
-// Trener Ustawki - uproszczony symulator walki
+﻿// Trener Ustawki - uproszczony symulator walki
 // Uwzglednia: atak, zdrowie, boska tarcze, prowokacje, odrodzenie, jad, szal wichru.
 // NIE uwzglednia efektow kart (agonie, aury, przywolania, efekty na poczatku walki) - to przyblizenie.
 // C# 5 (kompilator wbudowany w Windows). Plik zapisany w UTF-8.
@@ -23,7 +23,10 @@ namespace TrenerUstawki
     public class MigawkaWalki
     {
         public int Walka;
+        public int Tura;
         public string Rywal;
+        public string StartGry;
+        public int Wynik = -1;      // po walce: 0 wygrana, 1 remis, 2 porazka; -1 nieznany
         public List<StronnikSym> Nasi = new List<StronnikSym>();
         public List<StronnikSym> Ich = new List<StronnikSym>();
 

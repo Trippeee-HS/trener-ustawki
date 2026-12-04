@@ -90,7 +90,7 @@ namespace TrenerUstawki
             {
                 bool kluczowa = t.Item2 == "CORE";
                 double x = w / 2 + (t.Item1 - (ile - 1) / 2.0) * n.KarczmaOdstep * h;
-                double y = (n.KarczmaY - 0.105) * h;
+                double y = (n.KarczmaY - 0.135) * h;   // nad gwiazdkami poziomu karty
                 double r = 0.042 * h;
 
                 var znak = new Border

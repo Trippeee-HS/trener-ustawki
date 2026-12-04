@@ -64,6 +64,8 @@ namespace TrenerUstawki
         private string _graWyboru;         // gra, w ktorej go wybrano
         private int _symWalka = -1;
         private double[] _symWynik;
+        private int _symPodobne;
+        private string _symNauka;
         private int _powiadomionoOWersji;
         private readonly bool _zaktualizowano;
         private DateTime _ostatniaMinuta = DateTime.MinValue;
@@ -428,8 +430,10 @@ namespace TrenerUstawki
                     {
                         bool ma = s.MojeKarty.Contains(k.Id);
                         bool wKarczmie = s.Karczma.Any(x => x.Value == k.Id);
-                        w.Add(new Wiersz("   " + (ma ? "✓ " : "· ") + k.Nazwa + (wKarczmie ? "   ← W KARCZMIE" : ""),
-                                         wKarczmie ? Zielony : ma ? Szary : Bialy, wKarczmie));
+                        var wk = new Wiersz("   " + (ma ? "✓ " : "· ") + k.Nazwa + (wKarczmie ? "   ← W KARCZMIE" : ""),
+                                            wKarczmie ? Zielony : ma ? Szary : Bialy, wKarczmie);
+                        wk.KartaId = k.Id;
+                        w.Add(wk);
                     }
                 }
                 if (!string.IsNullOrEmpty(wybrany.KiedyWejsc))
@@ -472,7 +476,9 @@ namespace TrenerUstawki
                 return w;
             if (_symWalka != s.Bitwa.Walka || _symWynik == null)
             {
-                _symWynik = Symulator.Licz(s.Bitwa, 2000);
+                var surowy = Symulator.Licz(s.Bitwa, 2000);
+                _symWynik = Walki.Kalibruj(surowy, s.Bitwa.Agonie, out _symPodobne);
+                _symNauka = Walki.Podsumowanie();
                 _symWalka = s.Bitwa.Walka;
             }
             var pl = CultureInfo.GetCultureInfo("pl-PL");
@@ -484,7 +490,10 @@ namespace TrenerUstawki
             wynik.Rozmiar = 16;
             w.Add(wynik);
             int agonie = s.Bitwa.Agonie;
-            w.Add(new Wiersz("Przybliżenie: bez efektów kart" + (agonie > 0 ? " (pominięte agonie: " + agonie + ")" : "") + ".", Szary, false));
+            w.Add(new Wiersz("Przybliżenie: bez efektów kart" + (agonie > 0 ? " (agonie: " + agonie + ")" : "") +
+                             (_symPodobne > 0 ? ", poprawione na " + _symPodobne + " podobnych walkach." : "."), Szary, false));
+            if (_symNauka != null)
+                w.Add(new Wiersz(_symNauka, Szary, false));
             return w;
         }
 
@@ -713,7 +722,7 @@ namespace TrenerUstawki
                 case "MURLOC": return "Murloki";
                 case "NAGA": return "Nagi";
                 case "PIRATE": return "Piraci";
-                case "QUILBOAR": return "Kolczaki";
+                case "QUILBOAR": return "Kolczozwierze";
                 case "UNDEAD": return "Nieumarli";
                 case "ABERRATION": return "Aberracje";
                 case "":

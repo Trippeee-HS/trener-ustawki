@@ -1,4 +1,5 @@
-9
+10
+Walki.cs
 Znaczniki.cs
 Symulator.cs
 Panele.cs

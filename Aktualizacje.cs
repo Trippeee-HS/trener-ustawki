@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 9;
+        public const int Wersja = 10;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,11 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "10",
+                "Naprawione okienko Walka – procenty pokazują się w czasie walki.",
+                "Symulator uczy się na Twoich walkach (także ze starych logów) i poprawia procenty; pokazuje swoją trafność.",
+                "Podgląd karty po najechaniu na nazwę w okienku Buildy i w poradniku.",
+                "Znaczki w karczmie dopasowane do ekranu; poprawiona nazwa plemienia Kolczozwierze." },
             new[] { "9",
                 "Trener podzielony na małe okienka: Tempo, Buildy, Lobby i rywale, Walka – każde przesuwasz za tytuł.",
                 "Wybór buildu kliknięciem; karty z wybranego buildu dostają w karczmie znaczek (★ kluczowa, + dodatek).",

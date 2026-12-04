@@ -1,4 +1,4 @@
-// Trener Ustawki - male okienka (panele), ktore mozna przesuwac za pasek tytulu
+﻿// Trener Ustawki - male okienka (panele), ktore mozna przesuwac za pasek tytulu
 // C# 5 (kompilator wbudowany w Windows). Plik zapisany w UTF-8.
 
 using System;
@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace TrenerUstawki
 {
@@ -19,6 +20,7 @@ namespace TrenerUstawki
         public Brush Kolor;
         public bool Gruby;
         public Action Klik;          // null = zwykly tekst
+        public string KartaId;       // po najechaniu pokaz obrazek karty
         public double Rozmiar = 14;
 
         public Wiersz(string tekst, Brush kolor, bool gruby)
@@ -129,6 +131,13 @@ namespace TrenerUstawki
                     FontWeight = w.Gruby ? FontWeights.Bold : FontWeights.Normal,
                     TextWrapping = TextWrapping.Wrap
                 };
+                if (w.KartaId != null)
+                {
+                    tb.ToolTip = PodgladKarty(w.KartaId);
+                    ToolTipService.SetInitialShowDelay(tb, 150);
+                    ToolTipService.SetShowDuration(tb, 60000);
+                    tb.Cursor = Cursors.Help;
+                }
                 if (w.Klik != null)
                 {
                     var akcja = w.Klik;
@@ -139,6 +148,24 @@ namespace TrenerUstawki
                     tb.MouseLeftButtonUp += (s, e) => { e.Handled = true; akcja(); };
                 }
                 _tresc.Children.Add(tb);
+            }
+        }
+
+        // Obrazek karty Ustawki po polsku z HearthstoneJSON (pobierany przy pierwszym najechaniu)
+        public static FrameworkElement PodgladKarty(string kartaId)
+        {
+            try
+            {
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.UriSource = new Uri("https://art.hearthstonejson.com/v1/bgs/latest/plPL/256x/" + kartaId + ".png");
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.EndInit();
+                return new Image { Source = bmp, Width = 220, Height = 333, Stretch = Stretch.Uniform };
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 

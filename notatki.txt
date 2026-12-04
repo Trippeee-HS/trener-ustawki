@@ -39,7 +39,7 @@ strzalka = 1
 symulator = 1
 # Polozenie kart w karczmie dla znaczkow buildu (ulamki wysokosci okna gry)
 karczma_y = 0.37
-karczma_odstep = 0.135
+karczma_odstep = 0.128
 
 [ZAWSZE]
 Do poziomu 3 kupuj najsilniejsze stronniki, nie wybieraj kompozycji na sile.
@@ -81,7 +81,7 @@ Sprawdz plansze rywali w HDT - nie zbieraj plemienia, ktore zbiera 2-3 innych gr
 # (usun # na poczatku linii i wpisz swoja notatke)
 
 [QUILBOAR]
-# Kolczaki
+# Kolczozwierze
 # (usun # na poczatku linii i wpisz swoja notatke)
 
 [UNDEAD]

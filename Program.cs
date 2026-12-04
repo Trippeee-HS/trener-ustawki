@@ -91,7 +91,7 @@ namespace TrenerUstawki
         public bool Strzalka = true;
         public bool SymulatorWalki = true;
         public double KarczmaY = 0.37;
-        public double KarczmaOdstep = 0.135;
+        public double KarczmaOdstep = 0.128;
 
         public static Notatki Wczytaj()
         {
@@ -316,7 +316,7 @@ namespace TrenerUstawki
                         zrobione.Add(l.Trim());
 
                 // Pierwsze uruchomienie z baza kart: przejrzyj tez stare logi (gry sie nie zdubluja)
-                bool bezKart = !File.Exists(Path.Combine(Pliki.Folder, "karty.txt"));
+                bool bezKart = !File.Exists(Path.Combine(Pliki.Folder, "karty.txt")) || !File.Exists(Walki.Plik);
                 var pliki = new List<string>();
                 foreach (var f in Directory.GetDirectories(folderLogow, "Hearthstone_*"))
                 {
@@ -341,6 +341,7 @@ namespace TrenerUstawki
                     var parser = new LogParser();
                     string plik = p;
                     parser.PrzedNowaGra = s => { Karty.Scal(s); if (Zapisz(plik, s)) dodane++; };
+                    parser.PoWalce = m => Walki.Zapisz(plik, m);
                     using (var fs = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                     using (var sr = new StreamReader(fs, Encoding.UTF8))
                     {
@@ -416,7 +417,19 @@ namespace TrenerUstawki
     public class CzytnikLogu
     {
         private readonly object _blokada = new object();
-        private LogParser _parser = new LogParser();
+        private LogParser _parser;
+
+        public CzytnikLogu()
+        {
+            _parser = NowyParser();
+        }
+
+        private LogParser NowyParser()
+        {
+            var p = new LogParser();
+            p.PoWalce = m => { if (_plik != null) Walki.Zapisz(_plik, m); };
+            return p;
+        }
         private StanGry _stan = new StanGry();
         private int _wersja;
         private string _plik;
@@ -475,7 +488,7 @@ namespace TrenerUstawki
                         if (najnowszy != null && !string.Equals(najnowszy, _plik, StringComparison.OrdinalIgnoreCase))
                         {
                             _plik = najnowszy;
-                            _parser = new LogParser();
+                            _parser = NowyParser();
                             _reszta.Clear();
                             _pozycja = StartOstatniejGry(_plik);
                             Opublikuj();
@@ -526,7 +539,7 @@ namespace TrenerUstawki
                 {
                     _pozycja = 0;
                     _reszta.Clear();
-                    _parser = new LogParser();
+                    _parser = NowyParser();
                 }
                 if (fs.Length == _pozycja)
                     return false;

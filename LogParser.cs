@@ -235,6 +235,12 @@ namespace TrenerUstawki
                     return;
                 string tag = m.Groups[2].Value;
                 UstawTag(id, tag, m.Groups[3].Value);
+                // Obrazenia bohatera w trakcie walki = przegrana tej strony
+                if (_rywal != null && (tag == "DAMAGE" || tag == "ARMOR"))
+                {
+                    if (id == LokalnyBohater()) _obrazeniaNasze = true;
+                    else if (id == _bohaterWalki) _obrazeniaIch = true;
+                }
                 if (tag == "HERO_ENTITY")
                     ZmianaBohatera(id, m.Groups[3].Value, odw.Trim());
                 return;
@@ -291,10 +297,21 @@ namespace TrenerUstawki
             int pierwszy;
             if (_pierwszyBohater.TryGetValue(encjaGracza, out pierwszy) && bohater == pierwszy)
             {
+                // Koniec walki: zapisz wynik
+                if (_rywal != null && _migawka != null && _migawka.Walka == _walka && _migawka.Wynik < 0)
+                {
+                    _migawka.Wynik = _obrazeniaNasze ? 2 : _obrazeniaIch ? 0 : 1;
+                    if (PoWalce != null)
+                        PoWalce(_migawka);
+                }
                 _rywal = null;
+                _bohaterWalki = -1;
                 return;
             }
             _walka++;
+            _bohaterWalki = bohater;
+            _obrazeniaNasze = false;
+            _obrazeniaIch = false;
             string karta;
             _rywal = _karty.TryGetValue(bohater, out karta) && !string.IsNullOrEmpty(karta) ? karta : odwolanie;
             _ostatniaWalka[_rywal] = _walka;
@@ -303,12 +320,23 @@ namespace TrenerUstawki
             _bohaterRywala[_rywal] = bohater;
         }
 
+        // Wywolywane po kazdej walce z jej migawka i wynikiem (do nauki symulatora)
+        public Action<MigawkaWalki> PoWalce;
+        private int _bohaterWalki = -1;
+        private bool _obrazeniaNasze, _obrazeniaIch;
+
         private void ZrobMigawke()
         {
             int pid = LokalnyPlayerId();
             if (pid < 0)
                 return;
-            var mig = new MigawkaWalki { Walka = _walka, Rywal = _rywal };
+            var mig = new MigawkaWalki
+            {
+                Walka = _walka,
+                Rywal = _rywal,
+                StartGry = _startGry,
+                Tura = (Liczba(Encja(_gameEntityId), "TURN") + 1) / 2
+            };
             int idB;
             string nazwa;
             if (_bohaterRywala.TryGetValue(_rywal, out idB) && _nazwy.TryGetValue(idB, out nazwa))
@@ -468,7 +496,7 @@ namespace TrenerUstawki
             if (s.StartsWith("MURLOC")) return "MURLOC";
             if (s.StartsWith("NAGA")) return "NAGA";
             if (s.StartsWith("PIRATE")) return "PIRATE";
-            if (s.StartsWith("QUILBOAR")) return "QUILBOAR";
+            if (s.StartsWith("QUIL")) return "QUILBOAR";   // w logu bywa tez QUILLBOAR
             if (s.StartsWith("UNDEAD")) return "UNDEAD";
             if (s.StartsWith("ABERRATION")) return "ABERRATION";
             return s;
@@ -670,7 +698,9 @@ namespace TrenerUstawki
             }
 
             s.Karczma = s.Karczma.OrderBy(k => k.Key).ToList();
-            if (_migawka != null && _migawka.Walka == _walka && _rywal != null)
+            // Log zapisuje cala walke od razu, wiec gdy ja czytamy, walka w logu juz sie skonczyla,
+            // a na ekranie dopiero trwa (tura parzysta). Pokazujemy migawke ostatniej walki.
+            if (_migawka != null && _migawka.Walka == _walka && s.Walka)
                 s.Bitwa = _migawka;
             s.Plansza = plansza.OrderByDescending(k => k.Value).ThenBy(k => k.Key, StringComparer.Ordinal).ToList();
             // Plemie uznajemy za obecne w grze, gdy widac co najmniej 3 rozne karty z puli.

@@ -1,4 +1,4 @@
-// Trener Ustawki - buildy (kompozycje) i baza kart
+﻿// Trener Ustawki - buildy (kompozycje) i baza kart
 // Buildy: publiczne dane aplikacji Firestone (lista kompozycji z kluczowymi kartami, ocena S/A/B/C).
 // Baza kart: polskie nazwy i plemiona stronnikow zbierane z logow Twoich gier.
 // C# 5 (kompilator wbudowany w Windows). Plik zapisany w UTF-8.
@@ -237,10 +237,10 @@ namespace TrenerUstawki
             { "murloc_scam", "Murloki – oszustwo" },
             { "murloc_end_of_turn", "Murloki – koniec tury" },
             { "murloc_handbuff", "Murloki – wzmacnianie ręki" },
-            { "quilboar_bonus_keyword", "Kolczaki – dodatkowe słowa kluczowe" },
-            { "quilboar_choose_one", "Kolczaki – wybierz jedno" },
-            { "quilboar_felboar_spam", "Kolczaki – spaczone dziki" },
-            { "quilboar_gem_spam", "Kolczaki – klejnoty" },
+            { "quilboar_bonus_keyword", "Kolczozwierze – dodatkowe słowa kluczowe" },
+            { "quilboar_choose_one", "Kolczozwierze – wybierz jedno" },
+            { "quilboar_felboar_spam", "Kolczozwierze – spaczone dziki" },
+            { "quilboar_gem_spam", "Kolczozwierze – klejnoty" },
             { "undead_attack", "Nieumarli – atak" },
             { "undead_overflow", "Nieumarli – przepełnienie" },
             { "undead_apm", "Nieumarli – szybkie zagrania" },
@@ -420,7 +420,9 @@ h1{color:#e8c04a;margin:0 0 4px} h2{color:#e8c04a;margin:30px 0 8px;font-size:20
 .ocena{display:inline-block;min-width:22px;text-align:center;border-radius:4px;padding:1px 6px;margin-right:8px;color:#111;font-weight:bold}
 .S{background:#ff8f5a}.A{background:#e8c04a}.B{background:#8fd18f}.C{background:#8fb6d1}
 .karty{margin-top:6px;line-height:1.7}
-.k{display:inline-block;background:#2a2a38;border-radius:4px;padding:0 7px;margin:0 4px 4px 0;font-size:14px}
+.k{display:inline-block;position:relative;background:#2a2a38;border-radius:4px;padding:0 7px;margin:0 4px 4px 0;font-size:14px;cursor:help}
+.k img{display:none;position:absolute;left:0;top:24px;width:200px;z-index:10;filter:drop-shadow(0 4px 10px #000)}
+.k:hover img{display:block}
 .k.core{background:#4a3d15;border:1px solid #e8c04a}
 .k.mam{background:#1e4a26;border:1px solid #5fbf6f}
 .rola{color:#aab;font-size:13px;margin-right:6px}
@@ -429,7 +431,7 @@ h1{color:#e8c04a;margin:0 0 4px} h2{color:#e8c04a;margin:30px 0 8px;font-size:20
 </style></head><body>");
             sb.Append("<h1>Buildy – poradnik</h1>");
             sb.Append("<div class='pod'>Ocena S/A/B/C i lista kart: Firestone (aktualny patch). Złote ramki to karty kluczowe, zielone – te, które masz teraz w grze. " +
-                      "Nazwy kart po polsku pojawiają się, gdy Trener zobaczy kartę w Twoich grach.</div>");
+                      "Najedź na kartę, żeby zobaczyć, jak wygląda.</div>");
 
             var wGrze = s != null && s.PlemionaWGrze.Count >= 4 ? Dopasuj(s).Select(p => p.Build.Id).ToList() : new List<string>();
             if (wGrze.Count > 0)
@@ -456,7 +458,9 @@ h1{color:#e8c04a;margin:0 0 4px} h2{color:#e8c04a;margin:30px 0 8px;font-size:20
                         {
                             bool mam = s != null && s.MojeKarty.Contains(k.Id);
                             sb.Append("<span class='k" + (rola == "CORE" ? " core" : "") + (mam ? " mam" : "") + "' title='" +
-                                      WebUtility.HtmlEncode(k.NazwaAng) + "'>" + WebUtility.HtmlEncode(k.Nazwa) + "</span>");
+                                      WebUtility.HtmlEncode(k.NazwaAng) + "'>" + WebUtility.HtmlEncode(k.Nazwa) +
+                                      "<img loading='lazy' src='https://art.hearthstonejson.com/v1/bgs/latest/plPL/256x/" +
+                                      WebUtility.HtmlEncode(k.Id) + ".png' alt=''></span>");
                         }
                         sb.Append("</div>");
                     }
