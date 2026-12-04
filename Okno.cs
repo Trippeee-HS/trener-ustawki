@@ -48,22 +48,24 @@ namespace TrenerUstawki
         private System.Windows.Forms.ToolStripMenuItem _ikonaAktualizacja;
         private readonly bool _autostart;
 
-        private static readonly Brush Zloty = new SolidColorBrush(Color.FromRgb(232, 192, 74));
-        private static readonly Brush Bialy = new SolidColorBrush(Color.FromRgb(240, 240, 240));
-        private static readonly Brush Szary = new SolidColorBrush(Color.FromRgb(170, 170, 180));
-        private static readonly Brush Zielony = new SolidColorBrush(Color.FromRgb(120, 220, 120));
-        private static readonly Brush Pomaranczowy = new SolidColorBrush(Color.FromRgb(255, 170, 60));
-        private static readonly Brush Czerwony = new SolidColorBrush(Color.FromRgb(255, 95, 95));
-        private static readonly Brush Niebieski = new SolidColorBrush(Color.FromRgb(130, 190, 255));
+        private static readonly Brush Zloty = Styl.Zloty;
+        private static readonly Brush Bialy = Styl.Bialy;
+        private static readonly Brush Szary = Styl.Szary;
+        private static readonly Brush Zielony = Styl.Zielony;
+        private static readonly Brush Pomaranczowy = Styl.Pomaranczowy;
+        private static readonly Brush Czerwony = Styl.Czerwony;
+        private static readonly Brush Niebieski = Styl.Niebieski;
 
         private readonly OknoStrzalki _strzalka = new OknoStrzalki();
         private readonly OknoEtykiet _etykiety = new OknoEtykiet();
         private readonly OknoZnacznikow _znaczniki = new OknoZnacznikow();
-        private readonly PanelOkno _panelBuildy = new PanelOkno("buildy", "Buildy", 0.79, 0.56, 370);
-        private readonly PanelOkno _panelLobby = new PanelOkno("lobby", "Lobby i rywale", 0.005, 0.60, 330);
-        private readonly PanelOkno _panelWalka = new PanelOkno("walka", "Walka", 0.40, 0.035, 360);
-        private readonly PanelOkno _panelEliminacja = new PanelOkno("eliminacja", "Eliminacja", 0.60, 0.035, 260);
-        private readonly PanelOkno _panelPodsumowanie = new PanelOkno("podsumowanie", "Podsumowanie gry", 0.36, 0.22, 470);
+        // Uklad dopasowany do Hearthstone (1920x1080): prawa kolumna za plansza, lobby pod panelem HDT
+        private readonly PanelOkno _panelWalka = new PanelOkno("walka", "Walka", 1652, 58, true, 232);
+        private readonly PanelOkno _panelBuildy = new PanelOkno("buildy", "Build", 1652, 732, true, Kafelki.Szerokosc);
+        private readonly PanelOkno _panelLobby = new PanelOkno("lobby", "Lobby", 12, 650, false, 198);
+        private readonly PanelOkno _panelPodsumowanie = new PanelOkno("podsumowanie", "Podsumowanie gry", 730, 190, false, 440);
+        private const double TempoX = 1652, TempoY = 216;
+        private bool _tempoZapisane;
         private string _podsumowanieZamknieteDla;
         private string _wybranyBuild;      // Id buildu wybranego do grania
         private string _graWyboru;         // gra, w ktorej go wybrano
@@ -89,23 +91,16 @@ namespace TrenerUstawki
             SizeToContent = SizeToContent.WidthAndHeight;
             ShowActivated = false;
 
-            _tresc = new StackPanel { MaxWidth = 380 };
-            var ramka = new Border
-            {
-                Background = new SolidColorBrush(Color.FromArgb(215, 18, 18, 26)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(230, 201, 162, 39)),
-                BorderThickness = new Thickness(2),
-                CornerRadius = new CornerRadius(7),
-                Padding = new Thickness(11, 8, 11, 9),
-                Child = _tresc,
-                LayoutTransform = _skala,
-                Cursor = Cursors.SizeAll
-            };
+            _tresc = new StackPanel { Width = 232 };
+            var ramka = Styl.Ramka(_tresc, new Thickness(11, 8, 11, 10));
+            ramka.LayoutTransform = _skala;
+            ramka.Cursor = Cursors.SizeAll;
             Content = ramka;
+            Uklad.Przywrocono += delegate { _tempoZapisane = false; UstawTempoDomyslnie(); };
 
             MouseLeftButtonDown += (s, e) =>
             {
-                try { DragMove(); ZapiszPozycje(); }
+                try { DragMove(); _tempoZapisane = true; ZapiszPozycje(); }
                 catch (Exception) { }
             };
 
@@ -148,7 +143,7 @@ namespace TrenerUstawki
             Closed += delegate
             {
                 _czytnik.Stop();
-                ZapiszPozycje();
+                if (_tempoZapisane) ZapiszPozycje();
                 if (_ikona != null)
                 {
                     _ikona.Visible = false;
@@ -162,7 +157,6 @@ namespace TrenerUstawki
                 _panelBuildy.Close();
                 _panelLobby.Close();
                 _panelWalka.Close();
-                _panelEliminacja.Close();
                 _panelPodsumowanie.Close();
             };
         }
@@ -177,7 +171,9 @@ namespace TrenerUstawki
         private void ZmienSkale(double d)
         {
             _dodatkowaSkala = Math.Max(-0.5, Math.Min(1.5, _dodatkowaSkala + d));
-            ZapiszPozycje();
+            if (_tempoZapisane) ZapiszPozycje();
+            try { File.WriteAllText(Pliki.Pozycja, "0;0;" + _dodatkowaSkala.ToString(CultureInfo.InvariantCulture)); }
+            catch (Exception) { }
             _ostatniWidok = null;
         }
 
@@ -235,10 +231,10 @@ namespace TrenerUstawki
                     _panelBuildy.Schowaj();
                     _panelLobby.Schowaj();
                     _panelWalka.Schowaj();
-                    _panelEliminacja.Schowaj();
                     _panelPodsumowanie.Schowaj();
                     return;
                 }
+                UstawTempoDomyslnie();
                 if (Visibility != Visibility.Visible)
                     Show();
                 Topmost = true;
@@ -248,7 +244,6 @@ namespace TrenerUstawki
                 _panelBuildy.Pokaz(wGrze ? WierszeBuildow(_widok, wybrany) : null, sk);
                 _panelLobby.Pokaz(wGrze ? WierszeLobby(_widok) : null, sk);
                 _panelWalka.Pokaz(wGrze && _notatki.SymulatorWalki ? WierszeWalki(_stan) : null, sk);
-                _panelEliminacja.Pokaz(wGrze && _notatki.SymulatorWalki ? WierszeEliminacji(_stan) : null, sk);
                 _panelPodsumowanie.Pokaz(_widok.WUstawce && _widok.Zakonczona && _widok.Miejsce > 0 && _podsumowanieZamknieteDla != _widok.StartGry
                                          ? WierszePodsumowania(_widok) : null, sk);
             }
@@ -322,23 +317,57 @@ namespace TrenerUstawki
             _tresc.Children.Clear();
             foreach (var l in linie)
             {
-                _tresc.Children.Add(new TextBlock
+                string t = l.Item1;
+                if (t.Length == 0)
+                    _tresc.Children.Add(new Border { Height = 6 });
+                else if (t[0] == '\u0001')
                 {
-                    Text = l.Item1.Length == 0 ? " " : l.Item1,
-                    Foreground = l.Item2,
-                    FontSize = l.Item1.Length == 0 ? 5 : 14,
-                    FontWeight = l.Item3 ? FontWeights.Bold : FontWeights.Normal,
-                    TextWrapping = TextWrapping.Wrap
-                });
+                    // "\u0001Poziom|3|Życie|28|Złoto|7"
+                    var cz = t.Substring(1).Split('|');
+                    int n = cz.Length / 2;
+                    var et = new string[n]; var wa = new string[n]; var ko = new Brush[n];
+                    for (int i = 0; i < n; i++) { et[i] = cz[2 * i]; wa[i] = cz[2 * i + 1]; }
+                    if (n >= 2) ko[1] = ZycieKolor(wa[1]);
+                    if (n >= 3) ko[2] = Zloty;
+                    _tresc.Children.Add(Styl.Statystyki(et, wa, ko));
+                }
+                else if (ReferenceEquals(l.Item2, Zloty) && l.Item3 && t.StartsWith("TRENER USTAWKI", StringComparison.Ordinal))
+                {
+                    // "TRENER USTAWKI  -  tura 7  (walka)" -> tytul i dopisek
+                    int k = t.IndexOf("  -  ", StringComparison.Ordinal);
+                    _tresc.Children.Add(Styl.Tytul(k > 0 ? "Tempo" : t, k > 0 ? t.Substring(k + 5).Trim() : null));
+                }
+                else if (ReferenceEquals(l.Item2, Zloty) && l.Item3 && t == t.ToUpperInvariant())
+                    _tresc.Children.Add(Styl.Sekcja(t));
+                else
+                    _tresc.Children.Add(new TextBlock
+                    {
+                        Text = t,
+                        Foreground = l.Item2,
+                        FontFamily = Styl.Tekstowa,
+                        FontSize = 13,
+                        FontWeight = l.Item3 ? FontWeights.SemiBold : FontWeights.Normal,
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(0, 1, 0, 1)
+                    });
             }
+        }
+
+        private const string ZnakStat = "\u0001";
+
+        private Brush ZycieKolor(string zycie)
+        {
+            int z;
+            if (!int.TryParse(zycie, out z)) return Bialy;
+            return z <= _notatki.ProgNiskiegoZycia ? Czerwony : Bialy;
         }
 
         private void RysujGre(StanGry s, List<Tuple<string, Brush, bool>> linie)
         {
             int poziom = Math.Max(1, s.Poziom);
-            linie.Add(L("TRENER USTAWKI  -  tura " + s.Tura + (s.Walka ? "  (walka)" : ""), Zloty, true));
-            string zloto = !s.Walka && s.Zloto >= 0 ? "     Zloto: " + s.Zloto : "";
-            linie.Add(L("Poziom: " + poziom + "     Zycie: " + (s.ZnamZycie ? s.Zycie.ToString() : "?") + zloto, Bialy, false));
+            linie.Add(L("TRENER USTAWKI  -  tura " + s.Tura + (s.Walka ? " · walka" : ""), Zloty, true));
+            linie.Add(L(ZnakStat + "Poziom|" + poziom + "|Życie|" + (s.ZnamZycie ? s.Zycie.ToString() : "?") +
+                        "|Złoto|" + (!s.Walka && s.Zloto >= 0 ? s.Zloto.ToString() : "–"), Bialy, false));
 
             // Rada o poziomie + zloto
             Brush kolor;
@@ -367,14 +396,18 @@ namespace TrenerUstawki
 
         }
 
+        // Lobby: plemiona w grze i co zbieraja rywale (plakietki)
         private List<Wiersz> WierszeLobby(StanGry s)
         {
-            var linie = new List<Tuple<string, Brush, bool>>();
+            var w = new List<Wiersz>();
             if (s.PlemionaWGrze.Count > 0)
             {
-                linie.Add(L("", Bialy, false));
-                linie.Add(L("Plemiona w grze: " + string.Join(", ",
-                    s.PlemionaWGrze.Select(p => Nazwa(p)).ToArray()), Szary, false));
+                var plemiona = s.PlemionaWGrze.Select(p => Nazwa(p)).ToList();
+                w.Add(new Wiersz("PLEMIONA W GRZE", Zloty, true));
+                w.Add(new Wiersz("T|" + string.Join(",", plemiona.ToArray()), Bialy, false)
+                {
+                    Element = () => Styl.RzadPlakietek(plemiona.Select(n => Styl.Plakietka(n, Bialy)).ToArray())
+                });
             }
 
             var zbierane = s.Rywale.Where(r => r.GlownePlemie != null)
@@ -384,21 +417,21 @@ namespace TrenerUstawki
                                    .ToList();
             if (zbierane.Count > 0)
             {
-                linie.Add(L("Rywale zbieraja: " + string.Join(", ",
-                    zbierane.Select(k => Nazwa(k.Key) + " " + k.Value).ToArray()), Szary, false));
                 string moje = s.GlownePlemie;
+                var el = zbierane.Select(k => Tuple.Create(Nazwa(k.Key) + " ×" + k.Value, k.Key == moje && k.Value >= 1)).ToList();
+                w.Add(new Wiersz("RYWALE ZBIERAJĄ", Zloty, true));
+                w.Add(new Wiersz("R|" + string.Join(",", el.Select(x => x.Item1 + x.Item2).ToArray()), Bialy, false)
+                {
+                    Element = () => Styl.RzadPlakietek(el.Select(x => Styl.Plakietka(x.Item1, x.Item2 ? Pomaranczowy : Niebieski)).ToArray())
+                });
                 if (moje != null)
                 {
                     int ilu = zbierane.Where(k => k.Key == moje).Select(k => k.Value).FirstOrDefault();
                     if (ilu >= 2)
-                        linie.Add(L("Uwaga: " + Nazwa(moje) + " zbiera tez " + ilu + " rywali - karty beda rzadsze.", Pomaranczowy, false));
+                        w.Add(new Wiersz(Nazwa(moje) + " zbiera też " + ilu + " rywali – karty będą rzadsze.", Pomaranczowy, false) { Rozmiar = 12.5 });
                 }
             }
-
-            // Usun pusty odstep na poczatku
-            while (linie.Count > 0 && linie[0].Item1.Length == 0)
-                linie.RemoveAt(0);
-            return linie.Select(x => new Wiersz(x.Item1, x.Item2, x.Item3)).ToList();
+            return w;
         }
 
         private static Tuple<string, Brush, bool> L(string t, Brush b, bool pogrubiony)
@@ -583,35 +616,6 @@ namespace TrenerUstawki
             return _wynikPrzed;
         }
 
-        private List<Wiersz> WierszePrzedWalka(StanGry s, bool eliminacja)
-        {
-            var w = new List<Wiersz>();
-            if (s.Walka || WalkaNaEkranie())
-                return w;
-            var r = WynikPrzedWalka(s);
-            if (r == null)
-                return w;
-            Wiersz linia;
-            if (!eliminacja)
-            {
-                w.Add(new Wiersz("Następna walka: " + s.PrzedWalka.Rywal +
-                                 (s.PrzedWalka.StaraPlansza > 1 ? " (plansza sprzed " + s.PrzedWalka.StaraPlansza + " tur)" : ""), Szary, false) { Rozmiar = 12 });
-                linia = new Wiersz("Wygrana " + Proc(r[0]) + "   Remis " + Proc(r[1]) + "   Porażka " + Proc(r[2]), r[0] >= r[2] ? Zielony : Pomaranczowy, true);
-                linia.Rozmiar = 15;
-                w.Add(linia);
-                string ust = PodpowiedzUstawienia(s.PrzedWalka);
-                if (ust != null)
-                    w.Add(new Wiersz(ust, Niebieski, false) { Rozmiar = 12 });
-                return w;
-            }
-            else
-                linia = new Wiersz("Eliminacja " + Proc(r[3]) + (r[4] > 0.005 ? "   Ryzyko " + Proc(r[4]) : ""),
-                                   r[4] > 0.005 ? Czerwony : r[3] >= 0.5 ? Zielony : Bialy, true);
-            linia.Rozmiar = 15;
-            w.Add(linia);
-            return w;
-        }
-
         // Podpowiedz ustawienia stronnikow: szukamy zamian miejsc, ktore poprawiaja szanse (w tle)
         private string _kluczUstawienia;
         private volatile string _podpowiedzUstawienia;
@@ -773,34 +777,42 @@ namespace TrenerUstawki
             return w;
         }
 
+        // Okienko walki: szanse W/R/P jako pasek i szansa eliminacji (przed walka i po jej rozpoczeciu)
         private List<Wiersz> WierszeWalki(StanGry s)
         {
             var w = new List<Wiersz>();
+            double[] r;
+            string podpowiedz = null;
             if (!BitwyAktualne(s))
-                return WierszePrzedWalka(s, false);
-            var r = SredniWynik();
-            if (r == null)
-                return w;
-            var linia = new Wiersz("Wygrana " + Proc(r[0]) + "   Remis " + Proc(r[1]) + "   Porażka " + Proc(r[2]),
-                                   r[0] >= r[2] ? Zielony : Pomaranczowy, true);
-            linia.Rozmiar = 16;
-            w.Add(linia);
-            return w;
-        }
-
-        // Male okienko: szansa na eliminacje rywala (i ryzyko wlasnej, gdy jest)
-        private List<Wiersz> WierszeEliminacji(StanGry s)
-        {
-            var w = new List<Wiersz>();
-            if (!BitwyAktualne(s))
-                return WierszePrzedWalka(s, true);
-            var r = SredniWynik();
-            if (r == null)
-                return w;
-            var linia = new Wiersz("Eliminacja " + Proc(r[3]) + (r[4] > 0.005 ? "   Ryzyko " + Proc(r[4]) : ""),
-                                   r[4] > 0.005 ? Czerwony : r[3] >= 0.5 ? Zielony : Bialy, true);
-            linia.Rozmiar = 16;
-            w.Add(linia);
+            {
+                if (s.Walka || WalkaNaEkranie())
+                    return w;
+                r = WynikPrzedWalka(s);
+                if (r == null)
+                    return w;
+                w.Add(new Wiersz("Następna walka: " + s.PrzedWalka.Rywal +
+                                 (s.PrzedWalka.StaraPlansza > 1 ? " (plansza sprzed " + s.PrzedWalka.StaraPlansza + " tur)" : ""), Szary, false) { Rozmiar = 12 });
+                podpowiedz = PodpowiedzUstawienia(s.PrzedWalka);
+            }
+            else
+            {
+                r = SredniWynik();
+                if (r == null)
+                    return w;
+            }
+            var rr = r;
+            w.Add(new Wiersz("P|" + Proc(r[0]) + Proc(r[1]) + Proc(r[2]), Bialy, false)
+            {
+                Element = () => Styl.PasekWalki(rr[0], rr[1], rr[2])
+            });
+            w.Add(new Wiersz("E|" + Proc(r[3]) + "|" + Proc(r[4]), Bialy, false)
+            {
+                Element = () => Styl.RzadPlakietek(
+                    Styl.Plakietka("Eliminacja " + Proc(rr[3]), rr[3] >= 0.5 ? Zielony : Szary),
+                    rr[4] > 0.005 ? Styl.Plakietka("Ryzyko " + Proc(rr[4]), Czerwony) : null)
+            });
+            if (podpowiedz != null)
+                w.Add(new Wiersz(podpowiedz, Niebieski, false) { Rozmiar = 12 });
             return w;
         }
 
@@ -842,25 +854,19 @@ namespace TrenerUstawki
                 }
                 if (_oknoPostepu == null)
                 {
-                    _tekstPostepu = new TextBlock { Foreground = Bialy, FontSize = 16, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14), MaxWidth = 480 };
-                    _pasekPostepu = new ProgressBar { Height = 22, Width = 480, Minimum = 0, Maximum = 1,
+                    _tekstPostepu = new TextBlock { Foreground = Bialy, FontSize = 15, FontFamily = Styl.Tekstowa, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14), MaxWidth = 480 };
+                    _pasekPostepu = new ProgressBar { Height = 10, Width = 480, BorderThickness = new Thickness(0), Minimum = 0, Maximum = 1,
                                                       Foreground = new SolidColorBrush(Color.FromRgb(232, 192, 74)),
-                                                      Background = new SolidColorBrush(Color.FromRgb(40, 40, 52)) };
+                                                      Background = Styl.TloKafelka };
                     var panel = new StackPanel();
-                    panel.Children.Add(new TextBlock { Text = "Aktualizacja Trenera Ustawki", Foreground = Zloty, FontWeight = FontWeights.Bold, FontSize = 22, Margin = new Thickness(0, 0, 0, 10) });
+                    panel.Children.Add(new TextBlock { Text = "AKTUALIZACJA TRENERA USTAWKI", Foreground = Zloty, FontFamily = Styl.Tytulowa, FontWeight = FontWeights.Bold, FontSize = 20, Margin = new Thickness(0, 0, 0, 12) });
                     panel.Children.Add(_tekstPostepu);
                     panel.Children.Add(_pasekPostepu);
                     _oknoPostepu = new Window
                     {
                         WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, Topmost = true,
                         ShowInTaskbar = false, ShowActivated = false, ResizeMode = ResizeMode.NoResize, SizeToContent = SizeToContent.WidthAndHeight,
-                        Content = new Border
-                        {
-                            Background = new SolidColorBrush(Color.FromArgb(235, 18, 18, 26)),
-                            BorderBrush = new SolidColorBrush(Color.FromArgb(240, 201, 162, 39)), BorderThickness = new Thickness(2),
-                            CornerRadius = new CornerRadius(10), Padding = new Thickness(28, 22, 28, 26), Child = panel,
-                            Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 30, ShadowDepth = 0, Opacity = 0.8 }
-                        }
+                        Content = Styl.Ramka(panel, new Thickness(28, 22, 28, 26))
                     };
                     _oknoPostepu.WindowStartupLocation = WindowStartupLocation.CenterScreen;
                     _oknoPostepu.Show();
@@ -1135,6 +1141,9 @@ namespace TrenerUstawki
                 var strz = new System.Windows.Forms.ToolStripMenuItem("Ustaw strzałkę ulepszenia");
                 strz.Click += delegate { _strzalka.ZacznijKalibracje(); };
                 menu.Items.Add(strz);
+                var uklad = new System.Windows.Forms.ToolStripMenuItem("Przywróć domyślny układ okienek");
+                uklad.Click += delegate { Dispatcher.BeginInvoke(new Action(Uklad.Przywroc)); };
+                menu.Items.Add(uklad);
 
                 _ikonaAktualizacja = new System.Windows.Forms.ToolStripMenuItem("Sprawdź aktualizacje (wersja " + Aktualizacje.Wersja + ")");
                 _ikonaAktualizacja.Enabled = Aktualizacje.Wlaczone;
@@ -1296,26 +1305,37 @@ namespace TrenerUstawki
             }
         }
 
+        // Pozycja Tempo: zapisana po przeciagnieciu; bez zapisu liczona od okna Hearthstone
         private void WczytajPozycje()
         {
-            Left = SystemParameters.WorkArea.Right - 420;
-            Top = SystemParameters.WorkArea.Top + 200;
+            var obszar = SystemParameters.WorkArea;
+            double s0 = obszar.Height / 1080.0;
+            Left = obszar.Right - (1920 - TempoX) * s0;
+            Top = obszar.Top + TempoY * s0;
             try
             {
-                if (!File.Exists(Pliki.Pozycja))
+                // Skala z poprzednich wersji (stary plik pozycji)
+                double sk;
+                if (File.Exists(Pliki.Pozycja))
+                {
+                    var st = File.ReadAllText(Pliki.Pozycja).Split(';');
+                    if (st.Length >= 3 && double.TryParse(st[2], NumberStyles.Float, CultureInfo.InvariantCulture, out sk))
+                        _dodatkowaSkala = sk;
+                }
+                string plik = Uklad.Plik("tempo");
+                if (!File.Exists(plik))
                     return;
-                var cz = File.ReadAllText(Pliki.Pozycja).Split(';');
-                double x, y, sk;
+                var cz = File.ReadAllText(plik).Split(';');
+                double x, y;
                 if (cz.Length >= 2
                     && double.TryParse(cz[0], NumberStyles.Float, CultureInfo.InvariantCulture, out x)
-                    && double.TryParse(cz[1], NumberStyles.Float, CultureInfo.InvariantCulture, out y))
+                    && double.TryParse(cz[1], NumberStyles.Float, CultureInfo.InvariantCulture, out y)
+                    && x > SystemParameters.VirtualScreenLeft - 50 && x < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 50
+                    && y > SystemParameters.VirtualScreenTop - 50 && y < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 50)
                 {
-                    if (x > SystemParameters.VirtualScreenLeft - 50 && x < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 50
-                        && y > SystemParameters.VirtualScreenTop - 50 && y < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 50)
-                    {
-                        Left = x;
-                        Top = y;
-                    }
+                    Left = x;
+                    Top = y;
+                    _tempoZapisane = true;
                 }
                 if (cz.Length >= 3 && double.TryParse(cz[2], NumberStyles.Float, CultureInfo.InvariantCulture, out sk))
                     _dodatkowaSkala = sk;
@@ -1325,12 +1345,21 @@ namespace TrenerUstawki
             }
         }
 
+        private void UstawTempoDomyslnie()
+        {
+            if (_tempoZapisane) return;
+            Point p;
+            if (!Uklad.Pozycja(this, TempoX, TempoY, true, out p)) return;
+            if (Math.Abs(Left - p.X) > 1) Left = p.X;
+            if (Math.Abs(Top - p.Y) > 1) Top = p.Y;
+        }
+
         private void ZapiszPozycje()
         {
             try
             {
                 Directory.CreateDirectory(Pliki.Folder);
-                File.WriteAllText(Pliki.Pozycja,
+                File.WriteAllText(Uklad.Plik("tempo"),
                     Left.ToString(CultureInfo.InvariantCulture) + ";" +
                     Top.ToString(CultureInfo.InvariantCulture) + ";" +
                     _dodatkowaSkala.ToString(CultureInfo.InvariantCulture));

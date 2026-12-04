@@ -35,19 +35,22 @@ namespace TrenerUstawki
     public class PanelOkno : Window
     {
         private readonly string _klucz;
-        private readonly TextBlock _tytul;
         private readonly StackPanel _tresc;
         private readonly ScaleTransform _skala = new ScaleTransform(1, 1);
+        private readonly double _refX, _refY;
+        private readonly bool _doPrawej;
+        private bool _zapisana;
         private string _ostatni;
 
-        private static readonly Brush Zloty = new SolidColorBrush(Color.FromRgb(232, 192, 74));
+        private string PlikPozycji { get { return Uklad.Plik(_klucz); } }
 
-        private string PlikPozycji { get { return Path.Combine(Pliki.Folder, "panel_" + _klucz + ".txt"); } }
-
-        // domX/domY: domyslne polozenie lewego gornego rogu jako ulamek obszaru roboczego ekranu
-        public PanelOkno(string klucz, string tytul, double domX, double domY, double szerokosc)
+        // refX/refY: domyslny lewy gorny rog na ekranie gry 1920x1080; doPrawej: przyklejone do prawej krawedzi gry
+        public PanelOkno(string klucz, string tytul, double refX, double refY, bool doPrawej, double szerokosc)
         {
             _klucz = klucz;
+            _refX = refX;
+            _refY = refY;
+            _doPrawej = doPrawej;
             Title = "Trener Ustawki - " + tytul;
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -58,17 +61,9 @@ namespace TrenerUstawki
             ResizeMode = ResizeMode.NoResize;
             SizeToContent = SizeToContent.WidthAndHeight;
 
-            _tytul = new TextBlock
-            {
-                Text = tytul.ToUpperInvariant(),
-                Foreground = Zloty,
-                FontWeight = FontWeights.Bold,
-                FontSize = 12,
-                Margin = new Thickness(0, 0, 0, 3)
-            };
             var pasek = new Border
             {
-                Child = _tytul,
+                Child = Styl.Tytul(tytul, null),
                 Background = Brushes.Transparent,
                 Cursor = Cursors.SizeAll,
                 ToolTip = "Przeciągnij, żeby przesunąć"
@@ -80,25 +75,36 @@ namespace TrenerUstawki
             };
 
             _tresc = new StackPanel();
-            var calosc = new StackPanel { MaxWidth = szerokosc };
+            var calosc = new StackPanel { Width = szerokosc };
             calosc.Children.Add(pasek);
             calosc.Children.Add(_tresc);
 
-            Content = new Border
-            {
-                Background = new SolidColorBrush(Color.FromArgb(215, 18, 18, 26)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(230, 201, 162, 39)),
-                BorderThickness = new Thickness(2),
-                CornerRadius = new CornerRadius(7),
-                Padding = new Thickness(10, 6, 10, 8),
-                Child = calosc,
-                LayoutTransform = _skala
-            };
+            var ramka = Styl.Ramka(calosc, new Thickness(11, 8, 11, 10));
+            ramka.LayoutTransform = _skala;
+            Content = ramka;
 
+            // Bez Hearthstone: przyblizone miejsce na ekranie
             var obszar = SystemParameters.WorkArea;
-            Left = obszar.Left + domX * obszar.Width;
-            Top = obszar.Top + domY * obszar.Height;
+            double s0 = obszar.Height / 1080.0;
+            Left = doPrawej ? obszar.Right - (1920 - refX) * s0 : obszar.Left + refX * s0;
+            Top = obszar.Top + refY * s0;
             WczytajPozycje();
+            Uklad.Przywrocono += delegate { _zapisana = false; UstawDomyslnie(); };
+        }
+
+        private void UstawDomyslnie()
+        {
+            if (_zapisana) return;
+            Point p;
+            if (!Uklad.Pozycja(this, _refX, _refY, _doPrawej, out p)) return;
+            if (Math.Abs(Left - p.X) > 1) Left = p.X;
+            if (Math.Abs(Top - p.Y) > 1) Top = p.Y;
+        }
+
+        private static bool JestZloty(Brush b)
+        {
+            var c = b as SolidColorBrush;
+            return c != null && c.Color.R == 232 && c.Color.G == 192 && c.Color.B == 74;
         }
 
         // Pusta lista lub null = schowaj
@@ -109,6 +115,7 @@ namespace TrenerUstawki
                 if (IsVisible) Hide();
                 return;
             }
+            UstawDomyslnie();
             if (!IsVisible)
                 Show();
             Topmost = true;
@@ -127,14 +134,20 @@ namespace TrenerUstawki
                 FrameworkElement tb;
                 if (w.Element != null)
                     tb = w.Element();
+                else if (w.Tekst.Length == 0)
+                    tb = new Border { Height = 6 };
+                else if (w.Gruby && JestZloty(w.Kolor) && w.Tekst == w.Tekst.ToUpperInvariant() && w.Klik == null)
+                    tb = Styl.Sekcja(w.Tekst);
                 else
                     tb = new TextBlock
                     {
-                        Text = w.Tekst.Length == 0 ? " " : w.Tekst,
+                        Text = w.Tekst,
                         Foreground = w.Kolor,
-                        FontSize = w.Tekst.Length == 0 ? 5 : w.Rozmiar,
-                        FontWeight = w.Gruby ? FontWeights.Bold : FontWeights.Normal,
-                        TextWrapping = TextWrapping.Wrap
+                        FontFamily = Styl.Tekstowa,
+                        FontSize = w.Rozmiar - 1,
+                        FontWeight = w.Gruby ? FontWeights.SemiBold : FontWeights.Normal,
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(0, 1, 0, 1)
                     };
                 if (w.KartaId != null)
                 {
@@ -147,7 +160,7 @@ namespace TrenerUstawki
                 {
                     var akcja = w.Klik;
                     tb.Cursor = Cursors.Hand;
-                    tb.ToolTip = "Kliknij";
+                    if (w.KartaId == null) tb.ToolTip = "Kliknij";
                     var tekst = tb as TextBlock;
                     if (tekst != null)
                     {
@@ -203,6 +216,7 @@ namespace TrenerUstawki
                 {
                     Left = x;
                     Top = y;
+                    _zapisana = true;
                 }
             }
             catch (Exception) { }
@@ -214,6 +228,7 @@ namespace TrenerUstawki
             {
                 Directory.CreateDirectory(Pliki.Folder);
                 File.WriteAllText(PlikPozycji, Left.ToString(CultureInfo.InvariantCulture) + ";" + Top.ToString(CultureInfo.InvariantCulture));
+                _zapisana = true;
             }
             catch (Exception) { }
         }
@@ -242,12 +257,14 @@ namespace TrenerUstawki
             }
         }
 
+        public const double Szerokosc = 236;
+
         public static FrameworkElement Karta(string id, string nazwa, int poziom, bool mam, bool wKarczmie, bool kluczowa)
         {
-            var siatka = new Grid { Height = 30, Width = 310, Margin = new Thickness(0, 1, 0, 1) };
+            var siatka = new Grid { Height = 28, Width = Szerokosc, Margin = new Thickness(0, 1, 0, 1) };
             var tlo = Obraz("https://art.hearthstonejson.com/v1/tiles/" + id + ".png");
             if (tlo != null)
-                siatka.Children.Add(new Image { Source = tlo, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Right, Width = 200, Opacity = mam ? 0.45 : 1 });
+                siatka.Children.Add(new Image { Source = tlo, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Right, Width = 150, Opacity = mam ? 0.45 : 1 });
             // Przyciemnienie z lewej, zeby napis byl czytelny
             var gradient = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
             gradient.GradientStops.Add(new GradientStop(Color.FromArgb(255, 22, 22, 30), 0));
@@ -269,8 +286,8 @@ namespace TrenerUstawki
             });
             rzad.Children.Add(new TextBlock
             {
-                Text = nazwa, Foreground = mam ? Brushes.Gray : Brushes.White, FontWeight = FontWeights.Bold, FontSize = 13,
-                VerticalAlignment = VerticalAlignment.Center, MaxWidth = 210, TextTrimming = TextTrimming.CharacterEllipsis,
+                Text = nazwa, Foreground = mam ? Brushes.Gray : Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 12.5, FontFamily = Styl.Tekstowa,
+                VerticalAlignment = VerticalAlignment.Center, MaxWidth = mam || wKarczmie ? 125 : 190, TextTrimming = TextTrimming.CharacterEllipsis,
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 4, ShadowDepth = 1, Opacity = 1 }
             });
             siatka.Children.Add(rzad);
@@ -283,7 +300,7 @@ namespace TrenerUstawki
                     CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 1, 5, 1),
                     Child = new TextBlock
                     {
-                        Text = wKarczmie ? "W KARCZMIE" : "✓ masz", FontSize = 11, FontWeight = FontWeights.Bold,
+                        Text = wKarczmie ? "KARCZMA" : "✓ masz", FontSize = 10, FontFamily = Styl.Tekstowa, FontWeight = FontWeights.Bold,
                         Foreground = wKarczmie ? Brushes.Black : Zielony
                     }
                 });
@@ -309,20 +326,20 @@ namespace TrenerUstawki
         // Wiersz buildu: kolorowa ocena, nazwa, postep
         public static FrameworkElement Build(string ocena, string nazwa, string opis, bool wybrany)
         {
-            var rzad = new DockPanel { Margin = new Thickness(0, 2, 0, 2), Width = 310, Background = Brushes.Transparent };
+            var rzad = new DockPanel { Margin = new Thickness(0, 2, 0, 2), Width = Szerokosc, Background = Brushes.Transparent };
             var odznaka = new Border
             {
-                Width = 26, Height = 26, CornerRadius = new CornerRadius(4), Background = KolorOceny(ocena), Margin = new Thickness(0, 0, 8, 0),
+                Width = 24, Height = 24, CornerRadius = new CornerRadius(6), Background = KolorOceny(ocena), Margin = new Thickness(0, 0, 8, 0),
                 Child = new TextBlock { Text = ocena, FontWeight = FontWeights.Bold, FontSize = 15, Foreground = Brushes.Black,
                                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
             };
             DockPanel.SetDock(odznaka, Dock.Left);
             rzad.Children.Add(odznaka);
             var teksty = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            teksty.Children.Add(new TextBlock { Text = nazwa, Foreground = wybrany ? Zielony : Brushes.White, FontWeight = FontWeights.Bold, FontSize = 13,
+            teksty.Children.Add(new TextBlock { Text = nazwa, Foreground = wybrany ? Zielony : Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 12.5, FontFamily = Styl.Tekstowa,
                                                 TextTrimming = TextTrimming.CharacterEllipsis });
             if (!string.IsNullOrEmpty(opis))
-                teksty.Children.Add(new TextBlock { Text = opis, Foreground = Brushes.LightGray, FontSize = 11.5 });
+                teksty.Children.Add(new TextBlock { Text = opis, Foreground = Styl.Szary, FontSize = 11, FontFamily = Styl.Tekstowa, TextWrapping = TextWrapping.Wrap });
             rzad.Children.Add(teksty);
             return rzad;
         }

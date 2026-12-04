@@ -1,4 +1,4 @@
-17
+18
 Walki.cs
 Znaczniki.cs
 Symulator.cs
@@ -12,5 +12,6 @@ Statystyki.cs
 Bohaterowie.cs
 Strzalka.cs
 Aktualizacje.cs
+Styl.cs
 zbuduj.bat
 notatki.txt

@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 17;
+        public const int Wersja = 18;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,10 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "18", "Nowy wygląd: ciemne okienka ze złotymi tytułami, kafelki, pasek szans walki",
+                    "Okienka ustawione tak, żeby nie zasłaniać gry (prawa kolumna i lewy dół, dopasowane do okna Hearthstone)",
+                    "Walka i eliminacja w jednym okienku",
+                    "Ikona przy zegarze -> \"Przywróć domyślny układ okienek\"" },
             new[] { "17",
                 "Aktualizacje instalują się same, bez klikania, także przy włączonym Hearthstone – byle nie w trakcie gry (np. w menu albo między grami). Trener sprawdza nowe wersje co 20 minut." },
             new[] { "16",
