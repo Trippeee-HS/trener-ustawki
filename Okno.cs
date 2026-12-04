@@ -123,6 +123,12 @@ namespace TrenerUstawki
             Odswiez();
 
             UtworzIkone();
+            Aktualizacje.PoRecznymSprawdzeniu = tekst => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_ikona != null)
+                    _ikona.ShowBalloonTip(5000, "Trener Ustawki", tekst, System.Windows.Forms.ToolTipIcon.Info);
+                PowiadomOAktualizacji();
+            }));
             Closed += delegate
             {
                 _czytnik.Stop();

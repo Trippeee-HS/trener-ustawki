@@ -24,7 +24,8 @@ namespace TrenerUstawki
         {
             new[] { "7",
                 "Powiadomienie o udanej aktualizacji z listą zmian.",
-                "Menu ikony: „Co nowego” – pełna historia zmian." },
+                "Menu ikony: „Co nowego” – pełna historia zmian.",
+                "Szybsze i pewniejsze wykrywanie nowych wersji; komunikat „Masz najnowszą wersję”." },
             new[] { "6",
                 "Napisy nad portretami przy wyborze bohatera: ranking, średnie miejsce, najlepsze plemiona.",
                 "Powiadomienie w grze o nowej wersji i opcja „Zaktualizuj teraz”." },
@@ -70,9 +71,32 @@ namespace TrenerUstawki
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TrenerUstawki", "aktualizacja"); }
         }
 
+        // Najnowszy commit w repozytorium. Pliki pobieramy z adresu z tym numerem, bo adres ".../main/..."
+        // bywa przez kilka minut nieaktualny (pamiec podreczna GitHuba).
+        private static string _sha;
+
+        // Wolane po recznym sprawdzeniu (z watku w tle) z tekstem dla uzytkownika
+        public static Action<string> PoRecznymSprawdzeniu;
+
         private static string Adres(string plik)
         {
-            return "https://raw.githubusercontent.com/" + Repo + "/main/" + plik + "?t=" + DateTime.UtcNow.Ticks;
+            return "https://raw.githubusercontent.com/" + Repo + "/" + (_sha ?? "main") + "/" + plik;
+        }
+
+        private static string NajnowszyCommit()
+        {
+            try
+            {
+                string sha = Bohaterowie.Pobierz("https://api.github.com/repos/" + Repo + "/commits/main",
+                                                 "application/vnd.github.sha").Trim();
+                if (sha.Length == 40 && sha.All(c => Uri.IsHexDigit(c)))
+                    return sha;
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("Aktualizacje (commit): " + ex.Message);
+            }
+            return null;
         }
 
         public static bool HearthstoneDziala()
@@ -100,6 +124,7 @@ namespace TrenerUstawki
             {
                 try
                 {
+                    _sha = NajnowszyCommit();
                     string tekst = Bohaterowie.Pobierz(Adres("wersja.txt"));
                     var linie = tekst.Replace("\r", "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
                     int v;
@@ -113,11 +138,15 @@ namespace TrenerUstawki
                 catch (Exception ex)
                 {
                     Pliki.Loguj("Aktualizacje (sprawdzanie): " + ex.Message);
+                    if (wymus && PoRecznymSprawdzeniu != null)
+                        PoRecznymSprawdzeniu("Nie udało się sprawdzić aktualizacji. Sprawdź internet i spróbuj później.");
                 }
                 finally
                 {
                     _trwa = false;
                 }
+                if (wymus && DostepnaWersja > 0 && DostepnaWersja <= Wersja && PoRecznymSprawdzeniu != null)
+                    PoRecznymSprawdzeniu("Masz najnowszą wersję (" + Wersja + ").");
                 if (DostepnaWersja > Wersja && (wymus || !HearthstoneDziala()))
                     Instaluj();
             });

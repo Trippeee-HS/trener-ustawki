@@ -118,11 +118,13 @@ namespace TrenerUstawki
             w.Start();
         }
 
-        public static string Pobierz(string adres)
+        public static string Pobierz(string adres, string accept = null)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             var req = (HttpWebRequest)WebRequest.Create(adres);
             req.UserAgent = "TrenerUstawki";
+            if (accept != null)
+                req.Accept = accept;
             req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
             req.Timeout = 30000;
             using (var resp = req.GetResponse())
@@ -141,7 +143,7 @@ namespace TrenerUstawki
                         b = wy.ToArray();
                     }
                 }
-                return Encoding.UTF8.GetString(b);
+                return Encoding.UTF8.GetString(b).TrimStart('\uFEFF');
             }
         }
 
