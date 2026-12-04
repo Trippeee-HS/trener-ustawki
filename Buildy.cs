@@ -380,11 +380,12 @@ namespace TrenerUstawki
             if (s == null)
                 return wynik;
             var plemiona = new HashSet<string>(s.PlemionaWGrze);
-            bool znamPlemiona = plemiona.Count >= 4;
+            bool znamPlemiona = plemiona.Count >= 5;
 
             foreach (var b in Wszystkie)
             {
-                if (znamPlemiona && b.Plemie != null && !plemiona.Contains(b.Plemie))
+                // Pokazuj tylko buildy plemion, ktore juz wiadomo, ze sa w grze (plus neutralne)
+                if (b.Plemie != null && !plemiona.Contains(b.Plemie))
                     continue;
                 var kluczowe = b.Kluczowe.ToList();
                 // Kluczowa karta z plemienia, ktorego nie ma w grze, wyklucza build

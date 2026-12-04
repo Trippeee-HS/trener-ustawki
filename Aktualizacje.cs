@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 11;
+        public const int Wersja = 12;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,9 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "12",
+                "Okienka Walka i Eliminacja: jeden wynik (średnia z walk w rundzie), bez podpisów.",
+                "Buildy od pierwszych tur: plemiona rozpoznawane od razu z oferty karczmy." },
             new[] { "11",
                 "Okienko Walka działa: pokazuje szanse od razu na początku walki (w duo każdą walkę osobno).",
                 "Nowe małe okienko Eliminacja: szansa na wyeliminowanie rywala i ryzyko Twojej eliminacji.",

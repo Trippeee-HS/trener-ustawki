@@ -122,6 +122,8 @@ namespace TrenerUstawki
             _opcjeBohatera = new List<int>();
             _migawka = null;
             _migawkiRundy = new List<MigawkaWalki>();
+            _plemionaKarczmy = new Dictionary<string, int>();
+            _kartyKarczmy = new HashSet<string>();
             _zbieramOpcje = false;
         }
 
@@ -386,6 +388,8 @@ namespace TrenerUstawki
         }
 
         private List<MigawkaWalki> _migawkiRundy = new List<MigawkaWalki>();
+        private Dictionary<string, int> _plemionaKarczmy = new Dictionary<string, int>();
+        private HashSet<string> _kartyKarczmy = new HashSet<string>();
 
         private Dictionary<string, string> _nazwyRywali;     // rywal -> nazwa gracza z logu
         private Dictionary<string, int> _bohaterRywala;      // rywal -> id encji bohatera
@@ -653,6 +657,20 @@ namespace TrenerUstawki
                 {
                     string kb = karta.EndsWith("_G", StringComparison.Ordinal) ? karta.Substring(0, karta.Length - 2) : karta;
                     s.Karczma.Add(new KeyValuePair<int, string>(Liczba(t, "ZONE_POSITION"), kb));
+                    // Karczma oferuje tylko plemiona z lobby: stronnik jednego plemienia od razu je potwierdza
+                    if (stronnik)
+                    {
+                        var pk = PlemionaEncji(t);
+                        if (pk.Count == 1)
+                            foreach (var p1 in pk)
+                            {
+                                int ile;
+                                _plemionaKarczmy.TryGetValue(p1, out ile);
+                                if (!_kartyKarczmy.Contains(kb))
+                                    _plemionaKarczmy[p1] = ile + 1;
+                            }
+                        _kartyKarczmy.Add(kb);
+                    }
                 }
 
                 if (!zPuli && !naPlanszy && rywal == null && !wRece)
@@ -724,12 +742,17 @@ namespace TrenerUstawki
             s.Bitwy = new List<MigawkaWalki>(_migawkiRundy);
             s.Plansza = plansza.OrderByDescending(k => k.Value).ThenBy(k => k.Key, StringComparer.Ordinal).ToList();
             // Plemie uznajemy za obecne w grze, gdy widac co najmniej 3 rozne karty z puli.
-            s.PlemionaWGrze = pula.Where(k => k.Value.Count >= 3)
-                                  .OrderByDescending(k => k.Value.Count)
-                                  .ThenBy(k => k.Key, StringComparer.Ordinal)
-                                  .Take(5)
-                                  .Select(k => k.Key)
-                                  .ToList();
+            // Plemiona: najpierw te widziane w ofercie karczmy (pewne od pierwszej tury),
+            // potem z puli (co najmniej 3 rozne karty) - razem najwyzej 5.
+            var plemionaGry = _plemionaKarczmy.OrderByDescending(k => k.Value).ThenBy(k => k.Key, StringComparer.Ordinal)
+                                              .Select(k => k.Key).ToList();
+            foreach (var p2 in pula.Where(k => k.Value.Count >= 3)
+                                   .OrderByDescending(k => k.Value.Count)
+                                   .ThenBy(k => k.Key, StringComparer.Ordinal)
+                                   .Select(k => k.Key))
+                if (!plemionaGry.Contains(p2))
+                    plemionaGry.Add(p2);
+            s.PlemionaWGrze = plemionaGry.Take(5).ToList();
             s.Pary = kopie.Where(k => k.Value == 2)
                           .Select(k => new KeyValuePair<string, int>(nazwaKopii[k.Key], k.Value))
                           .OrderBy(k => k.Key, StringComparer.Ordinal)
