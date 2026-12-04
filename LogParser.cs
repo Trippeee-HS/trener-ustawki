@@ -39,6 +39,8 @@ namespace TrenerUstawki
         public Dictionary<string, KeyValuePair<string, string>> WidzianeKarty = new Dictionary<string, KeyValuePair<string, string>>();
         public HashSet<string> KartyWPuli = new HashSet<string>();     // CardID stronnikow z puli tej gry
         public HashSet<string> MojeKarty = new HashSet<string>();      // CardID (bez _G) na planszy i w rece
+        public List<KeyValuePair<int, string>> Karczma = new List<KeyValuePair<int, string>>(); // pozycja, CardID (bez _G) - oferta karczmy
+        public MigawkaWalki Bitwa;     // plansze na poczatku trwajacej walki (null = brak)
         public Dictionary<int, int> TuraPoziomu = new Dictionary<int, int>();
         public List<KeyValuePair<string, string>> OpcjeBohatera = new List<KeyValuePair<string, string>>(); // nazwa, CardID
         public bool OpcjeWKolejnosci;   // true = od lewej do prawej, jak na ekranie
@@ -83,6 +85,7 @@ namespace TrenerUstawki
         private string _rywal;                               // rywal w trwajacej walce
         private string _startGry;
         private List<int> _opcjeBohatera;
+        private MigawkaWalki _migawka;
         private bool _zbieramOpcje;
 
         // Wywolywane z obrazem poprzedniej gry, zanim zacznie sie nastepna (uzywane przy imporcie historii)
@@ -115,6 +118,7 @@ namespace TrenerUstawki
             _rywal = null;
             _startGry = null;
             _opcjeBohatera = new List<int>();
+            _migawka = null;
             _zbieramOpcje = false;
         }
 
@@ -217,6 +221,11 @@ namespace TrenerUstawki
             _biezaca = -1;
             Match m;
 
+            // Pierwszy atak w walce: zapamietaj plansze obu stron (po efektach z poczatku walki)
+            if (_rywal != null && tresc.StartsWith("BLOCK_START BlockType=ATTACK", StringComparison.Ordinal)
+                && (_migawka == null || _migawka.Walka != _walka))
+                ZrobMigawke();
+
             m = ReTagChange.Match(tresc);
             if (m.Success)
             {
@@ -292,6 +301,45 @@ namespace TrenerUstawki
             if (!_nazwyRywali.ContainsKey(_rywal))
                 _nazwyRywali[_rywal] = odwolanie;
             _bohaterRywala[_rywal] = bohater;
+        }
+
+        private void ZrobMigawke()
+        {
+            int pid = LokalnyPlayerId();
+            if (pid < 0)
+                return;
+            var mig = new MigawkaWalki { Walka = _walka, Rywal = _rywal };
+            int idB;
+            string nazwa;
+            if (_bohaterRywala.TryGetValue(_rywal, out idB) && _nazwy.TryGetValue(idB, out nazwa))
+                mig.Rywal = nazwa;
+            else if (_nazwyRywali.TryGetValue(_rywal, out nazwa))
+                mig.Rywal = nazwa;
+            foreach (var kv in _encje)
+            {
+                var t = kv.Value;
+                if (Tekst(t, "CARDTYPE") != "MINION" || Tekst(t, "ZONE") != "PLAY")
+                    continue;
+                var st = new StronnikSym
+                {
+                    Atak = Liczba(t, "ATK"),
+                    Zdrowie = Liczba(t, "HEALTH") - Liczba(t, "DAMAGE"),
+                    Pozycja = Liczba(t, "ZONE_POSITION"),
+                    Tarcza = Tekst(t, "DIVINE_SHIELD") == "1",
+                    Prowokacja = Tekst(t, "TAUNT") == "1",
+                    Odrodzenie = Tekst(t, "REBORN") == "1",
+                    Jad = Tekst(t, "POISONOUS") == "1" || Tekst(t, "VENOMOUS") == "1",
+                    Szal = Tekst(t, "WINDFURY") == "1" || Tekst(t, "MEGA_WINDFURY") == "1",
+                    Agonia = Tekst(t, "DEATHRATTLE") == "1"
+                };
+                if (st.Zdrowie <= 0)
+                    continue;
+                if (Liczba(t, "CONTROLLER") == pid)
+                    mig.Nasi.Add(st);
+                else
+                    mig.Ich.Add(st);
+            }
+            _migawka = mig;
         }
 
         private Dictionary<string, string> _nazwyRywali;     // rywal -> nazwa gracza z logu
@@ -554,6 +602,14 @@ namespace TrenerUstawki
                         if (r.Value == walka) { rywal = r.Key; break; }
                 }
 
+                // Oferta karczmy (karty karczmarza w strefie PLAY, tylko w fazie zakupow)
+                if (!s.Walka && kontroler != pid && strefa == "PLAY" && !string.IsNullOrEmpty(karta)
+                    && (stronnik || Tekst(t, "CARDTYPE") == "BATTLEGROUND_SPELL") && Liczba(t, "ZONE_POSITION") > 0)
+                {
+                    string kb = karta.EndsWith("_G", StringComparison.Ordinal) ? karta.Substring(0, karta.Length - 2) : karta;
+                    s.Karczma.Add(new KeyValuePair<int, string>(Liczba(t, "ZONE_POSITION"), kb));
+                }
+
                 if (!zPuli && !naPlanszy && rywal == null && !wRece)
                     continue;
 
@@ -613,6 +669,9 @@ namespace TrenerUstawki
                 }
             }
 
+            s.Karczma = s.Karczma.OrderBy(k => k.Key).ToList();
+            if (_migawka != null && _migawka.Walka == _walka && _rywal != null)
+                s.Bitwa = _migawka;
             s.Plansza = plansza.OrderByDescending(k => k.Value).ThenBy(k => k.Key, StringComparer.Ordinal).ToList();
             // Plemie uznajemy za obecne w grze, gdy widac co najmniej 3 rozne karty z puli.
             s.PlemionaWGrze = pula.Where(k => k.Value.Count >= 3)

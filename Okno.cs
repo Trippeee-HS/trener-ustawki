@@ -23,6 +23,8 @@ namespace TrenerUstawki
         private static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint proces);
 
         private readonly CzytnikLogu _czytnik = new CzytnikLogu();
         private readonly DispatcherTimer _timer;
@@ -54,6 +56,14 @@ namespace TrenerUstawki
 
         private readonly OknoStrzalki _strzalka = new OknoStrzalki();
         private readonly OknoEtykiet _etykiety = new OknoEtykiet();
+        private readonly OknoZnacznikow _znaczniki = new OknoZnacznikow();
+        private readonly PanelOkno _panelBuildy = new PanelOkno("buildy", "Buildy", 0.79, 0.56, 370);
+        private readonly PanelOkno _panelLobby = new PanelOkno("lobby", "Lobby i rywale", 0.005, 0.60, 330);
+        private readonly PanelOkno _panelWalka = new PanelOkno("walka", "Walka", 0.42, 0.035, 330);
+        private string _wybranyBuild;      // Id buildu wybranego do grania
+        private string _graWyboru;         // gra, w ktorej go wybrano
+        private int _symWalka = -1;
+        private double[] _symWynik;
         private int _powiadomionoOWersji;
         private readonly bool _zaktualizowano;
         private DateTime _ostatniaMinuta = DateTime.MinValue;
@@ -141,6 +151,10 @@ namespace TrenerUstawki
                 _strzalka.Close();
                 Karty.Zapisz();
                 _etykiety.Close();
+                _znaczniki.Close();
+                _panelBuildy.Close();
+                _panelLobby.Close();
+                _panelWalka.Close();
             };
         }
 
@@ -192,9 +206,19 @@ namespace TrenerUstawki
                                 || hsNaWierzchu
                                 || (!_autostart && (DateTime.Now - _start).TotalSeconds < 15)
                                 || (_zaktualizowano && (DateTime.Now - _start).TotalSeconds < 45);
+                // Wybrany build obowiazuje tylko w grze, w ktorej go wybrano
+                if (_wybranyBuild != null && _stan.StartGry != _graWyboru)
+                    _wybranyBuild = null;
+                Build wybrany = _wybranyBuild == null ? null : Buildy.Wszystkie.FirstOrDefault(b => b.Id == _wybranyBuild);
+                _znaczniki.Aktualizuj(hsNaWierzchu && _stan.WUstawce && !_stan.Walka && !_stan.Zakonczona && _stan.Tura > 0
+                                      ? _stan.Karczma : null, wybrany, _notatki);
+
                 if (!widoczny)
                 {
                     if (Visibility == Visibility.Visible) Hide();
+                    _panelBuildy.Schowaj();
+                    _panelLobby.Schowaj();
+                    _panelWalka.Schowaj();
                     return;
                 }
                 if (Visibility != Visibility.Visible)
@@ -202,6 +226,10 @@ namespace TrenerUstawki
                 Topmost = true;
 
                 Rysuj();
+                bool wGrze = _stan.WUstawce && _stan.Tura > 0 && !_stan.Zakonczona;
+                _panelBuildy.Pokaz(wGrze ? WierszeBuildow(_stan, wybrany) : null, sk);
+                _panelLobby.Pokaz(wGrze ? WierszeLobby(_stan) : null, sk);
+                _panelWalka.Pokaz(wGrze && _notatki.SymulatorWalki ? WierszeWalki(_stan) : null, sk);
             }
             catch (Exception ex)
             {
@@ -214,8 +242,10 @@ namespace TrenerUstawki
             IntPtr h = GetForegroundWindow();
             if (h == IntPtr.Zero)
                 return false;
-            if (h == new System.Windows.Interop.WindowInteropHelper(this).Handle)
-                return true;
+            uint proces;
+            GetWindowThreadProcessId(h, out proces);
+            if (proces == (uint)Process.GetCurrentProcess().Id)
+                return true;   // ktores z okien Trenera (np. klikniety panel)
             var sb = new StringBuilder(256);
             GetWindowText(h, sb, sb.Capacity);
             return sb.ToString() == "Hearthstone";
@@ -310,7 +340,11 @@ namespace TrenerUstawki
                     s.Pary.Select(p => p.Key).ToArray()), Niebieski, false));
             }
 
-            // Plemiona w lobby i rywale
+        }
+
+        private List<Wiersz> WierszeLobby(StanGry s)
+        {
+            var linie = new List<Tuple<string, Brush, bool>>();
             if (s.PlemionaWGrze.Count > 0)
             {
                 linie.Add(L("", Bialy, false));
@@ -335,8 +369,6 @@ namespace TrenerUstawki
                         linie.Add(L("Uwaga: " + Nazwa(moje) + " zbiera tez " + ilu + " rywali - karty beda rzadsze.", Pomaranczowy, false));
                 }
             }
-
-            RysujBuildy(s, linie);
 
             // Notatki: plemiona z lobby, bohater, zawsze
             foreach (var p in s.PlemionaWGrze)
@@ -366,6 +398,10 @@ namespace TrenerUstawki
                 foreach (var z in zawsze)
                     linie.Add(L("* " + z, Szary, false));
             }
+            // Usun pusty odstep na poczatku
+            while (linie.Count > 0 && linie[0].Item1.Length == 0)
+                linie.RemoveAt(0);
+            return linie.Select(x => new Wiersz(x.Item1, x.Item2, x.Item3)).ToList();
         }
 
         private static Tuple<string, Brush, bool> L(string t, Brush b, bool pogrubiony)
@@ -373,28 +409,83 @@ namespace TrenerUstawki
             return Tuple.Create(t, b, pogrubiony);
         }
 
-        // Buildy pasujace do tej gry: postep kluczowych kart
-        private void RysujBuildy(StanGry s, List<Tuple<string, Brush, bool>> linie)
+        // Panel buildow: lista do wyboru albo szczegoly wybranego buildu
+        private List<Wiersz> WierszeBuildow(StanGry s, Build wybrany)
         {
-            if (!Buildy.MamDane || s.PlemionaWGrze.Count < 4)
-                return;
+            var w = new List<Wiersz>();
+            if (!Buildy.MamDane)
+                return w;
+            if (wybrany != null)
+            {
+                w.Add(new Wiersz(wybrany.Nazwa + "  [" + wybrany.Ocena + ", " + wybrany.TrudnoscPl + "]", Zielony, true));
+                foreach (var rola in new[] { "CORE", "ADDON" })
+                {
+                    var karty = wybrany.Karty.Where(k => k.Rola == rola).ToList();
+                    if (karty.Count == 0) continue;
+                    int mam = karty.Count(k => s.MojeKarty.Contains(k.Id));
+                    w.Add(new Wiersz((rola == "CORE" ? "★ Kluczowe " : "+ Dodatki ") + mam + "/" + karty.Count + ":", rola == "CORE" ? Zloty : Bialy, true));
+                    foreach (var k in karty.OrderBy(k2 => s.MojeKarty.Contains(k2.Id) ? 0 : 1))
+                    {
+                        bool ma = s.MojeKarty.Contains(k.Id);
+                        bool wKarczmie = s.Karczma.Any(x => x.Value == k.Id);
+                        w.Add(new Wiersz("   " + (ma ? "✓ " : "· ") + k.Nazwa + (wKarczmie ? "   ← W KARCZMIE" : ""),
+                                         wKarczmie ? Zielony : ma ? Szary : Bialy, wKarczmie));
+                    }
+                }
+                if (!string.IsNullOrEmpty(wybrany.KiedyWejsc))
+                    w.Add(new Wiersz("Wejdź, gdy masz: " + wybrany.KiedyWejsc, Szary, false));
+                w.Add(new Wiersz("", Bialy, false));
+                var odznacz = new Wiersz("× Zmień build", Pomaranczowy, false);
+                odznacz.Klik = () => { _wybranyBuild = null; };
+                w.Add(odznacz);
+                return w;
+            }
+
+            if (s.PlemionaWGrze.Count < 4)
+            {
+                w.Add(new Wiersz("Czekam, aż w karczmie pojawią się plemiona z tej gry...", Szary, false));
+                return w;
+            }
             var lista = Buildy.Dopasuj(s);
             if (lista.Count == 0)
-                return;
-            linie.Add(L("", Bialy, false));
-            linie.Add(L("Buildy w tej grze (Firestone):", Zloty, true));
-            var twoj = lista[0].Mam >= 2 ? lista[0] : null;
-            foreach (var p in lista.Take(3))
+                return w;
+            w.Add(new Wiersz("Kliknij build, żeby go grać – karty z niego zaznaczę w karczmie.", Szary, false));
+            foreach (var p in lista.Take(5))
             {
                 var b = p.Build;
-                Brush kolor = p == twoj ? Zielony : Bialy;
-                linie.Add(L((p == twoj ? "> " : "") + b.Nazwa + "  [" + b.Ocena + ", " + b.TrudnoscPl + "]  masz " + p.Mam + "/" + p.Wszystkich,
-                            kolor, p == twoj));
-                if (p.Brakujace.Count > 0 && (p == twoj || p.Mam > 0 || twoj == null))
-                    linie.Add(L("    szukaj: " + string.Join(", ", p.Brakujace.Take(4).ToArray()), Szary, false));
+                string id = b.Id;
+                var wiersz = new Wiersz(b.Nazwa + "  [" + b.Ocena + ", " + b.TrudnoscPl + "]  masz " + p.Mam + "/" + p.Wszystkich,
+                                        p.Mam >= 2 ? Zielony : Bialy, p.Mam >= 2);
+                wiersz.Klik = () => { _wybranyBuild = id; _graWyboru = _stan.StartGry; };
+                w.Add(wiersz);
+                if (p.Brakujace.Count > 0 && p.Mam > 0)
+                    w.Add(new Wiersz("    szukaj: " + string.Join(", ", p.Brakujace.Take(3).ToArray()), Szary, false));
             }
-            if (twoj != null && !string.IsNullOrEmpty(twoj.Build.KiedyWejsc))
-                linie.Add(L("    wejdź, gdy masz: " + twoj.Build.KiedyWejsc, Szary, false));
+            return w;
+        }
+
+        // Panel walki: uproszczony symulator (licze raz na walke)
+        private List<Wiersz> WierszeWalki(StanGry s)
+        {
+            var w = new List<Wiersz>();
+            if (!s.Walka || s.Bitwa == null || s.Bitwa.Nasi.Count == 0 || s.Bitwa.Ich.Count == 0)
+                return w;
+            if (_symWalka != s.Bitwa.Walka || _symWynik == null)
+            {
+                _symWynik = Symulator.Licz(s.Bitwa, 2000);
+                _symWalka = s.Bitwa.Walka;
+            }
+            var pl = CultureInfo.GetCultureInfo("pl-PL");
+            if (!string.IsNullOrEmpty(s.Bitwa.Rywal))
+                w.Add(new Wiersz("Rywal: " + s.Bitwa.Rywal, Szary, false));
+            var wynik = new Wiersz("Wygrana " + Math.Round(_symWynik[0] * 100) + "%   Remis " + Math.Round(_symWynik[1] * 100) +
+                                   "%   Porażka " + Math.Round(_symWynik[2] * 100) + "%",
+                                   _symWynik[0] >= _symWynik[2] ? Zielony : Pomaranczowy, true);
+            wynik.Rozmiar = 16;
+            w.Add(wynik);
+            int agonie = s.Bitwa.Agonie;
+            w.Add(new Wiersz("Przybliżenie: bez efektów kart" + (agonie > 0 ? " (pominięte agonie: " + agonie + ")" : "") + ".", Szary, false));
+            return w;
         }
 
         private void PokazPoradnik()

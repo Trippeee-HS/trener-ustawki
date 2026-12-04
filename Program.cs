@@ -89,6 +89,9 @@ namespace TrenerUstawki
         public int KosztStronnika = 3;
         public bool ZawszeWidoczny;
         public bool Strzalka = true;
+        public bool SymulatorWalki = true;
+        public double KarczmaY = 0.37;
+        public double KarczmaOdstep = 0.135;
 
         public static Notatki Wczytaj()
         {
@@ -142,6 +145,9 @@ namespace TrenerUstawki
                 case "koszt_stronnika": KosztStronnika = Math.Max(1, (int)d); break;
                 case "zawsze_widoczny": ZawszeWidoczny = d != 0; break;
                 case "strzalka": Strzalka = d != 0; break;
+                case "symulator": SymulatorWalki = d != 0; break;
+                case "karczma_y": KarczmaY = Math.Max(0.1, Math.Min(0.9, d)); break;
+                case "karczma_odstep": KarczmaOdstep = Math.Max(0.05, Math.Min(0.3, d)); break;
             }
         }
     }

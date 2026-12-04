@@ -35,6 +35,11 @@ duzo_zycia = 30
 koszt_stronnika = 3
 # 1 = strzalka nad przyciskiem ulepszenia, gdy warto podniesc poziom; 0 = bez strzalki
 strzalka = 1
+# 1 = okienko Walka z procentami wygranej (uproszczony symulator); 0 = wylaczone
+symulator = 1
+# Polozenie kart w karczmie dla znaczkow buildu (ulamki wysokosci okna gry)
+karczma_y = 0.37
+karczma_odstep = 0.135
 
 [ZAWSZE]
 Do poziomu 3 kupuj najsilniejsze stronniki, nie wybieraj kompozycji na sile.

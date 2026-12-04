@@ -1,4 +1,7 @@
-8
+9
+Znaczniki.cs
+Symulator.cs
+Panele.cs
 Buildy.cs
 Etykiety.cs
 Program.cs
