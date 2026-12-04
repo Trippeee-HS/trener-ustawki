@@ -1,6 +1,7 @@
-// Trener Ustawki - historia walk i nauka symulatora na Twoich grach
-// Kazda walka: migawka plansz, wynik symulatora i prawdziwy wynik. Z tego Trener liczy poprawke
-// (kalibracje): w podobnych sytuacjach pokazuje, jak walki naprawde sie konczyly.
+// Trener Ustawki - nauka symulatora na Twoich grach
+// Po kazdej rundzie walk zapisujemy, jaka szanse na wygrana dal symulator i czy naprawde wygrales
+// (gra zapisuje to w logu jako BACON_WON_LAST_COMBAT). Z tych par Trener dopasowuje poprawke:
+// symulator bywa zbyt pewny siebie, bo nie zna efektow kart.
 // C# 5 (kompilator wbudowany w Windows). Plik zapisany w UTF-8.
 
 using System;
@@ -12,25 +13,21 @@ using System.Text;
 
 namespace TrenerUstawki
 {
-    public class WpisWalki
-    {
-        public int Tura, Nasi, Ich, Agonie, Wynik;
-        public double[] Sym = new double[3];
-    }
-
     public static class Walki
     {
         private static readonly object Blokada = new object();
-        private static List<WpisWalki> _wpisy;
+        private static List<KeyValuePair<double, int>> _rundy;    // (szansa z symulatora, wygrana 0/1)
         private static HashSet<string> _klucze;
+        private static double _a = 0.45, _b = 0.5;                // poczatkowa poprawka (z gier, na ktorych testowalem)
+        private static int _dopasowanoDla = -1;
 
-        public static string Plik { get { return Path.Combine(Pliki.Folder, "walki.csv"); } }
+        public static string Plik { get { return Path.Combine(Pliki.Folder, "rundy.csv"); } }
 
         private static void Wczytaj()
         {
-            if (_wpisy != null)
+            if (_rundy != null)
                 return;
-            _wpisy = new List<WpisWalki>();
+            _rundy = new List<KeyValuePair<double, int>>();
             _klucze = new HashSet<string>();
             try
             {
@@ -39,121 +36,119 @@ namespace TrenerUstawki
                 foreach (var l in File.ReadAllLines(Plik, Encoding.UTF8).Skip(1))
                 {
                     var c = l.Split(';');
-                    if (c.Length < 9)
+                    double p;
+                    int w;
+                    if (c.Length < 4 || !double.TryParse(c[2], NumberStyles.Float, CultureInfo.InvariantCulture, out p) || !int.TryParse(c[3], out w))
                         continue;
                     _klucze.Add(c[0]);
-                    var w = new WpisWalki
-                    {
-                        Tura = Int(c[1]), Nasi = Int(c[2]), Ich = Int(c[3]), Agonie = Int(c[4]), Wynik = Int(c[8])
-                    };
-                    for (int i = 0; i < 3; i++)
-                        w.Sym[i] = Dbl(c[5 + i]);
-                    if (w.Wynik >= 0 && w.Wynik <= 2)
-                        _wpisy.Add(w);
+                    _rundy.Add(new KeyValuePair<double, int>(p, w));
                 }
             }
             catch (Exception ex)
             {
-                Pliki.Loguj("Walki: " + ex.Message);
+                Pliki.Loguj("Rundy: " + ex.Message);
             }
         }
 
-        private static int Int(string s) { int n; return int.TryParse(s, out n) ? n : -1; }
-        private static double Dbl(string s) { double d; return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out d) ? d : 0; }
-
-        public static void Zapisz(string plikLogu, MigawkaWalki m)
+        // Srednia szansa na wygrana z symulatora dla walk tej rundy
+        public static double SzansaSymulatora(List<MigawkaWalki> walki)
         {
-            if (m == null || m.Wynik < 0 || m.Nasi.Count == 0 || m.Ich.Count == 0)
+            var p = walki.Where(m => m.Nasi.Count > 0 && m.Ich.Count > 0).Select(m => Symulator.Licz(m, 1000)[0]).ToList();
+            return p.Count == 0 ? -1 : p.Average();
+        }
+
+        public static void Zapisz(string plikLogu, List<MigawkaWalki> walki, int wygrana)
+        {
+            if (walki == null || walki.Count == 0 || wygrana < 0)
                 return;
             string folder = Path.GetFileName(Path.GetDirectoryName(plikLogu) ?? "");
-            string klucz = (folder + "|" + m.StartGry + "|" + m.Walka).Replace(";", ",");
+            string klucz = (folder + "|" + walki[0].StartGry + "|" + walki[0].Tura).Replace(";", ",");
             lock (Blokada)
             {
                 Wczytaj();
                 if (_klucze.Contains(klucz))
                     return;
-                var sym = Symulator.Licz(m, 1000);
-                var w = new WpisWalki { Tura = m.Tura, Nasi = m.Nasi.Count, Ich = m.Ich.Count, Agonie = m.Agonie, Wynik = m.Wynik, Sym = sym };
+                double p = SzansaSymulatora(walki);
+                if (p < 0)
+                    return;
                 try
                 {
                     Directory.CreateDirectory(Pliki.Folder);
                     var sb = new StringBuilder();
                     if (!File.Exists(Plik))
-                        sb.AppendLine("klucz;tura;nasi;ich;agonie;sym_wygrana;sym_remis;sym_porazka;wynik");
-                    sb.Append(klucz).Append(';').Append(w.Tura).Append(';').Append(w.Nasi).Append(';').Append(w.Ich).Append(';')
-                      .Append(w.Agonie).Append(';')
-                      .Append(sym[0].ToString("0.###", CultureInfo.InvariantCulture)).Append(';')
-                      .Append(sym[1].ToString("0.###", CultureInfo.InvariantCulture)).Append(';')
-                      .Append(sym[2].ToString("0.###", CultureInfo.InvariantCulture)).Append(';')
-                      .Append(w.Wynik).AppendLine();
+                        sb.AppendLine("klucz;tura;sym_wygrana;wygrana");
+                    sb.Append(klucz).Append(';').Append(walki[0].Tura).Append(';')
+                      .Append(p.ToString("0.###", CultureInfo.InvariantCulture)).Append(';').Append(wygrana).AppendLine();
                     File.AppendAllText(Plik, sb.ToString(), new UTF8Encoding(true));
                     _klucze.Add(klucz);
-                    _wpisy.Add(w);
+                    _rundy.Add(new KeyValuePair<double, int>(p, wygrana));
                 }
                 catch (Exception ex)
                 {
-                    Pliki.Loguj("Walki (zapis): " + ex.Message);
+                    Pliki.Loguj("Rundy (zapis): " + ex.Message);
                 }
             }
         }
 
-        // Grupa podobnych walk: przedzial szansy z symulatora (co 20%) i czy sa agonie
-        private static int Grupa(double symWygrana, int agonie)
+        private static double Logit(double p)
         {
-            int przedzial = Math.Min(4, (int)(symWygrana * 5));
-            return przedzial * 2 + (agonie > 0 ? 1 : 0);
+            p = Math.Min(0.97, Math.Max(0.03, p));
+            return Math.Log(p / (1 - p));
         }
 
-        // Wynik symulatora poprawiony o to, jak naprawde konczyly sie Twoje podobne walki.
-        // ileWalk = ile podobnych walk wzieto pod uwage.
-        public static double[] Kalibruj(double[] sym, int agonie, out int ileWalk)
+        private static double Sigmoida(double z)
         {
-            ileWalk = 0;
+            return 1 / (1 + Math.Exp(-z));
+        }
+
+        // Dopasowanie poprawki do Twoich rund (gdy jest ich co najmniej 30)
+        private static void Dopasuj()
+        {
+            if (_rundy.Count < 30 || _rundy.Count == _dopasowanoDla)
+                return;
+            _dopasowanoDla = _rundy.Count;
+            double najlepszy = double.MaxValue;
+            for (int ia = 2; ia <= 24; ia++)
+                for (int ib = -20; ib <= 20; ib++)
+                {
+                    double a = ia / 20.0, b = ib / 20.0, strata = 0;
+                    foreach (var r in _rundy)
+                    {
+                        double q = Math.Min(0.999, Math.Max(0.001, Sigmoida(a * Logit(r.Key) + b)));
+                        strata -= r.Value == 1 ? Math.Log(q) : Math.Log(1 - q);
+                    }
+                    // lekkie przyciaganie do wartosci startowych, zeby kilka rund nie przewracalo wszystkiego
+                    strata += 3 * ((a - 0.45) * (a - 0.45) + (b - 0.5) * (b - 0.5));
+                    if (strata < najlepszy)
+                    {
+                        najlepszy = strata;
+                        _a = a;
+                        _b = b;
+                    }
+                }
+        }
+
+        // Poprawiona szansa na wygrana
+        public static double Wygrana(double symulator)
+        {
             lock (Blokada)
             {
                 Wczytaj();
-                int g = Grupa(sym[0], agonie);
-                var podobne = _wpisy.Where(w => Grupa(w.Sym[0], w.Agonie) == g).ToList();
-                ileWalk = podobne.Count;
-                if (podobne.Count == 0)
-                    return sym;
-                // Srednia: ile razy symulator sie mylil w tej grupie -> przesuwamy jego wynik.
-                // Waga 10 dla symulatora, zeby kilka walk nie przewracalo wszystkiego.
-                const double waga = 10;
-                var wynik = new double[3];
-                for (int i = 0; i < 3; i++)
-                {
-                    double naprawde = podobne.Count(w => w.Wynik == i);
-                    double sredniaSym = podobne.Average(w => w.Sym[i]);
-                    double poprawka = (naprawde - sredniaSym * podobne.Count) / (podobne.Count + waga);
-                    wynik[i] = Math.Max(0, sym[i] + poprawka);
-                }
-                double suma = wynik.Sum();
-                if (suma <= 0)
-                    return sym;
-                for (int i = 0; i < 3; i++)
-                    wynik[i] /= suma;
-                return wynik;
+                Dopasuj();
+                return Sigmoida(_a * Logit(symulator) + _b);
             }
         }
 
-        // Ile walk zapisano i jak czesto najbardziej prawdopodobny wynik (po kalibracji) sie sprawdzal
         public static string Podsumowanie()
         {
             lock (Blokada)
             {
                 Wczytaj();
-                if (_wpisy.Count == 0)
+                if (_rundy.Count == 0)
                     return null;
-                int trafione = 0;
-                foreach (var w in _wpisy)
-                {
-                    int n;
-                    var k = Kalibruj(w.Sym, w.Agonie, out n);
-                    int typ = k[0] >= k[1] && k[0] >= k[2] ? 0 : k[2] >= k[1] ? 2 : 1;
-                    if (typ == w.Wynik) trafione++;
-                }
-                return "Nauka: " + _wpisy.Count + " walk, trafność " + Math.Round(100.0 * trafione / _wpisy.Count) + "%";
+                Dopasuj();
+                int trafione = _rundy.Count(r => (Sigmoida(_a * Logit(r.Key) + _b) >= 0.5) == (r.Value == 1));
+                return "Nauka: " + _rundy.Count + " rund, trafność " + Math.Round(100.0 * trafione / _rundy.Count) + "%";
             }
         }
     }

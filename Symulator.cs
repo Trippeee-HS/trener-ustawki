@@ -30,6 +30,7 @@ namespace TrenerUstawki
         public string NaszBohater;  // kto walczy po naszej stronie (w duo moze to byc partner)
         public int NaszPoziom, IchPoziom, NaszeZycie, IchZycie;
         public int Ataki;           // liczba atakow w walce (do oszacowania dlugosci animacji)
+        public int LimitObrazen;    // limit obrazen bohatera we wczesnych turach (0 = brak)
         public List<StronnikSym> Nasi = new List<StronnikSym>();
         public List<StronnikSym> Ich = new List<StronnikSym>();
 
@@ -52,8 +53,14 @@ namespace TrenerUstawki
                 int r = Bitwa(m.Nasi, m.Ich, los, out obrazenia);
                 wynik[r]++;
                 // Obrazenia = poziom karczmy zwyciezcy + poziomy ocalalych stronnikow
-                if (r == 0 && m.IchZycie > 0 && obrazenia + m.NaszPoziom >= m.IchZycie) wynik[3]++;
-                if (r == 2 && m.NaszeZycie > 0 && obrazenia + m.IchPoziom >= m.NaszeZycie) wynik[4]++;
+                int naszeUderzenie = obrazenia + m.NaszPoziom, ichUderzenie = obrazenia + m.IchPoziom;
+                if (m.LimitObrazen > 0)
+                {
+                    naszeUderzenie = Math.Min(naszeUderzenie, m.LimitObrazen);
+                    ichUderzenie = Math.Min(ichUderzenie, m.LimitObrazen);
+                }
+                if (r == 0 && m.IchZycie > 0 && naszeUderzenie >= m.IchZycie) wynik[3]++;
+                if (r == 2 && m.NaszeZycie > 0 && ichUderzenie >= m.NaszeZycie) wynik[4]++;
             }
             return wynik.Select(x => (double)x / ile).ToArray();
         }

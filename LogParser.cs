@@ -123,6 +123,8 @@ namespace TrenerUstawki
             _migawka = null;
             _migawkiRundy = new List<MigawkaWalki>();
             _plemionaKarczmy = new Dictionary<string, int>();
+            _wygranaOstatnia = -1;
+            _zgloszonaRunda = -1;
             _kartyKarczmy = new HashSet<string>();
             _zbieramOpcje = false;
         }
@@ -252,6 +254,26 @@ namespace TrenerUstawki
                 }
                 if (tag == "HERO_ENTITY")
                     ZmianaBohatera(id, m.Groups[3].Value, odw.Trim());
+                // Wynik walki z gry: znacznik "wygrales ostatnia walke" na encji gracza (w duo: wynik druzyny)
+                if (tag == "BACON_WON_LAST_COMBAT")
+                {
+                    int pidW = LokalnyPlayerId();
+                    int encW;
+                    if (pidW >= 0 && _encjeGraczy.TryGetValue(pidW, out encW) && id == encW)
+                        _wygranaOstatnia = m.Groups[3].Value == "1" ? 1 : 0;
+                }
+                // Nowa tura zakupow = runda walk zakonczona
+                if (tag == "TURN" && id == _gameEntityId)
+                {
+                    int nowaTura;
+                    if (int.TryParse(m.Groups[3].Value, out nowaTura) && nowaTura % 2 == 1 && _migawkiRundy.Count > 0
+                        && _migawkiRundy[0].Tura == (nowaTura - 1) / 2 && _zgloszonaRunda != _migawkiRundy[0].Tura)
+                    {
+                        _zgloszonaRunda = _migawkiRundy[0].Tura;
+                        if (PoRundzie != null && _wygranaOstatnia >= 0)
+                            PoRundzie(new List<MigawkaWalki>(_migawkiRundy), _wygranaOstatnia);
+                    }
+                }
                 return;
             }
 
@@ -331,6 +353,10 @@ namespace TrenerUstawki
 
         // Wywolywane po kazdej walce z jej migawka i wynikiem (do nauki symulatora)
         public Action<MigawkaWalki> PoWalce;
+        // Po kazdej rundzie walk: migawki walk i czy wygralismy (1) czy nie (0) - do nauki symulatora
+        public Action<List<MigawkaWalki>, int> PoRundzie;
+        private int _wygranaOstatnia = -1;
+        private int _zgloszonaRunda = -1;
         private int _bohaterWalki = -1;
         private bool _obrazeniaNasze, _obrazeniaIch;
 
@@ -354,6 +380,9 @@ namespace TrenerUstawki
             mig.NaszeZycie = Liczba(bn, "HEALTH") - Liczba(bn, "DAMAGE") + Liczba(bn, "ARMOR");
             mig.IchPoziom = Liczba(bi, "PLAYER_TECH_LEVEL");
             mig.IchZycie = Liczba(bi, "HEALTH") - Liczba(bi, "DAMAGE") + Liczba(bi, "ARMOR");
+            var ge = Encja(_gameEntityId);
+            if (Liczba(ge, "BACON_COMBAT_DAMAGE_CAP_ENABLED") == 1)
+                mig.LimitObrazen = Liczba(ge, "BACON_COMBAT_DAMAGE_CAP");
             int idB;
             string nazwa;
             if (_bohaterRywala.TryGetValue(_rywal, out idB) && _nazwy.TryGetValue(idB, out nazwa))

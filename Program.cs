@@ -316,7 +316,7 @@ namespace TrenerUstawki
                         zrobione.Add(l.Trim());
 
                 // Pierwsze uruchomienie z baza kart: przejrzyj tez stare logi (gry sie nie zdubluja)
-                bool bezKart = !File.Exists(Path.Combine(Pliki.Folder, "karty2.txt"));
+                bool bezKart = !File.Exists(Path.Combine(Pliki.Folder, "karty2.txt")) || !File.Exists(Walki.Plik);
                 var pliki = new List<string>();
                 foreach (var f in Directory.GetDirectories(folderLogow, "Hearthstone_*"))
                 {
@@ -341,6 +341,7 @@ namespace TrenerUstawki
                     var parser = new LogParser();
                     string plik = p;
                     parser.PrzedNowaGra = s => { Karty.Scal(s); if (Zapisz(plik, s)) dodane++; };
+                    parser.PoRundzie = (walki, wygrana) => Walki.Zapisz(plik, walki, wygrana);
                     using (var fs = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                     using (var sr = new StreamReader(fs, Encoding.UTF8))
                     {
@@ -426,6 +427,7 @@ namespace TrenerUstawki
         private LogParser NowyParser()
         {
             var p = new LogParser();
+            p.PoRundzie = (walki, wygrana) => { if (_plik != null) Walki.Zapisz(_plik, walki, wygrana); };
             return p;
         }
         private StanGry _stan = new StanGry();

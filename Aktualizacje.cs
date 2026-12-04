@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 13;
+        public const int Wersja = 14;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,11 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "14",
+                "Lepsze procenty walki: symulator jest poprawiany na prawdziwych wynikach Twoich rund (gra zapisuje, czy walka była wygrana) i uczy się dalej z każdą grą.",
+                "Eliminacja uwzględnia limit obrażeń z wczesnych tur.",
+                "Okienko Lobby i rywale: tylko plemiona w grze i co zbierają rywale.",
+                "Pasek postępu podczas aktualizacji." },
             new[] { "13",
                 "Bez spoilerów: w czasie animacji walki Trener pokazuje stan sprzed walki (życie, koniec gry, miejsce dopiero po walce).",
                 "Naprawione: buildy demonów (i inne) znikały przez jedną niedostępną kartę kluczową." },
@@ -81,6 +86,16 @@ namespace TrenerUstawki
                     sb.AppendLine("  - " + l);
             }
             return sb.ToString();
+        }
+
+        // Postep instalacji dla okna z paskiem: (tekst, 0..1 albo -1 = trwa). Tekst null = zamknij okno.
+        public static Action<string, double> Postep;
+
+        private static void ZglosPostep(string tekst, double ulamek)
+        {
+            var p = Postep;
+            if (p != null)
+                p(tekst, ulamek);
         }
 
         public static volatile int DostepnaWersja;
@@ -191,8 +206,12 @@ namespace TrenerUstawki
                     Directory.Delete(folder, true);
                 Directory.CreateDirectory(folder);
 
+                int nr = 0;
+                ZglosPostep("Pobieranie wersji " + DostepnaWersja + "...", 0);
                 foreach (var plik in _plikiDoPobrania)
                 {
+                    nr++;
+                    ZglosPostep("Pobieranie wersji " + DostepnaWersja + ": plik " + nr + " z " + _plikiDoPobrania.Count, 0.7 * nr / _plikiDoPobrania.Count);
                     // Tylko proste nazwy plikow z repozytorium
                     if (plik.Contains("..") || plik.Contains("/") || plik.Contains("\\") || plik.Contains(":"))
                         continue;
@@ -210,6 +229,7 @@ namespace TrenerUstawki
 
                 Pliki.Loguj("Aktualizacja do wersji " + DostepnaWersja + " - budowanie");
                 Stan = "Instaluję wersję " + DostepnaWersja + "...";
+                ZglosPostep("Budowanie wersji " + DostepnaWersja + "... Trener uruchomi się ponownie za kilka sekund.", -1);
                 // zbuduj.bat w trybie cichym zamknie Trenera, zbuduje nowa wersje i ja uruchomi
                 Process.Start(new ProcessStartInfo("cmd.exe", "/c \"\"" + bat + "\" cicho\"")
                 {
@@ -222,6 +242,7 @@ namespace TrenerUstawki
             {
                 Pliki.Loguj("Aktualizacje (instalacja): " + ex.Message);
                 Stan = "Aktualizacja nie powiodła się (szczegóły w log.txt)";
+                ZglosPostep(null, 0);
                 _trwa = false;
             }
         }

@@ -136,6 +136,7 @@ namespace TrenerUstawki
             Odswiez();
 
             UtworzIkone();
+            Aktualizacje.Postep = (tekst, ulamek) => Dispatcher.BeginInvoke(new Action(() => PokazPostep(tekst, ulamek)));
             Aktualizacje.PoRecznymSprawdzeniu = tekst => Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (_ikona != null)
@@ -381,34 +382,6 @@ namespace TrenerUstawki
                 }
             }
 
-            // Notatki: plemiona z lobby, bohater, zawsze
-            foreach (var p in s.PlemionaWGrze)
-            {
-                List<string> n;
-                if (_notatki.Sekcje.TryGetValue(p, out n) && n.Count > 0)
-                    linie.Add(L("- " + Nazwa(p) + ": " + string.Join(" ", n.ToArray()), Bialy, false));
-            }
-            if (!string.IsNullOrEmpty(s.Bohater))
-            {
-                List<string> nb;
-                if (_notatki.Sekcje.TryGetValue(s.Bohater.Trim().ToUpperInvariant(), out nb) && nb.Count > 0)
-                {
-                    linie.Add(L("", Bialy, false));
-                    linie.Add(L(s.Bohater + ": " + string.Join(" ", nb.ToArray()), Bialy, false));
-                }
-                else
-                {
-                    linie.Add(L("Bohater: " + s.Bohater, Szary, false));
-                }
-            }
-
-            List<string> zawsze;
-            if (_notatki.Sekcje.TryGetValue("ZAWSZE", out zawsze) && zawsze.Count > 0)
-            {
-                linie.Add(L("", Bialy, false));
-                foreach (var z in zawsze)
-                    linie.Add(L("* " + z, Szary, false));
-            }
             // Usun pusty odstep na poczatku
             while (linie.Count > 0 && linie[0].Item1.Length == 0)
                 linie.RemoveAt(0);
@@ -559,7 +532,14 @@ namespace TrenerUstawki
             var sr = new double[5];
             for (int i = 0; i < 5; i++)
                 sr[i] = wyniki.Average(r => r[i]);
-            return sr;
+            // Poprawka z nauki na prawdziwych wynikach: symulator bywa zbyt pewny siebie
+            double w2 = Walki.Wygrana(sr[0]);
+            double reszta = sr[1] + sr[2];
+            double t2 = reszta > 0 ? sr[1] / reszta * (1 - w2) : 0;
+            double l2 = Math.Max(0, 1 - w2 - t2);
+            double e2 = sr[0] > 0 ? Math.Min(w2, sr[3] * w2 / sr[0]) : 0;
+            double r2 = sr[2] > 0 ? Math.Min(l2, sr[4] * l2 / sr[2]) : 0;
+            return new[] { w2, t2, l2, e2, r2 };
         }
 
         private List<Wiersz> WierszeWalki(StanGry s)
@@ -611,6 +591,54 @@ namespace TrenerUstawki
             catch (Exception ex)
             {
                 Pliki.Loguj("Poradnik: " + ex);
+            }
+        }
+
+        // Okienko z paskiem postepu aktualizacji
+        private Window _oknoPostepu;
+        private TextBlock _tekstPostepu;
+        private ProgressBar _pasekPostepu;
+
+        private void PokazPostep(string tekst, double ulamek)
+        {
+            try
+            {
+                if (tekst == null)
+                {
+                    if (_oknoPostepu != null) _oknoPostepu.Close();
+                    _oknoPostepu = null;
+                    return;
+                }
+                if (_oknoPostepu == null)
+                {
+                    _tekstPostepu = new TextBlock { Foreground = Bialy, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+                    _pasekPostepu = new ProgressBar { Height = 14, Width = 340, Minimum = 0, Maximum = 1 };
+                    var panel = new StackPanel();
+                    panel.Children.Add(new TextBlock { Text = "AKTUALIZACJA TRENERA", Foreground = Zloty, FontWeight = FontWeights.Bold, FontSize = 12, Margin = new Thickness(0, 0, 0, 4) });
+                    panel.Children.Add(_tekstPostepu);
+                    panel.Children.Add(_pasekPostepu);
+                    _oknoPostepu = new Window
+                    {
+                        WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, Topmost = true,
+                        ShowInTaskbar = false, ShowActivated = false, ResizeMode = ResizeMode.NoResize, SizeToContent = SizeToContent.WidthAndHeight,
+                        Content = new Border
+                        {
+                            Background = new SolidColorBrush(Color.FromArgb(235, 18, 18, 26)),
+                            BorderBrush = new SolidColorBrush(Color.FromArgb(240, 201, 162, 39)), BorderThickness = new Thickness(2),
+                            CornerRadius = new CornerRadius(7), Padding = new Thickness(14, 10, 14, 12), Child = panel
+                        }
+                    };
+                    _oknoPostepu.Left = SystemParameters.WorkArea.Left + SystemParameters.WorkArea.Width / 2 - 190;
+                    _oknoPostepu.Top = SystemParameters.WorkArea.Top + 80;
+                    _oknoPostepu.Show();
+                }
+                _tekstPostepu.Text = tekst;
+                _pasekPostepu.IsIndeterminate = ulamek < 0;
+                if (ulamek >= 0) _pasekPostepu.Value = ulamek;
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("Postep: " + ex.Message);
             }
         }
 
