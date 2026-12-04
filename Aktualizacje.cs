@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 15;
+        public const int Wersja = 16;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,12 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "16",
+                "Podsumowanie po grze: tempo poziomów względem planu, walki, seria porażek, moc bohatera i wskazówki na następną grę.",
+                "Podpowiedź ustawienia stronników przed walką (gdy inna kolejność wyraźnie poprawia szanse).",
+                "Przypomnienie o nieużytej mocy bohatera w karczmie.",
+                "Symulator zna agonie: uczy się z Twoich gier, kogo przywołuje dany stronnik po śmierci.",
+                "Okno aktualizacji na środku ekranu, większe i lepiej widoczne." },
             new[] { "15",
                 "Szanse już w karczmie: okienka Walka i Eliminacja pokazują wynik Twojej obecnej planszy przeciw ostatniej znanej planszy następnego rywala.",
                 "Osobne statystyki dla zwykłej Ustawki i duo (w duo miejsca 1–4).",

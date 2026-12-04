@@ -356,7 +356,8 @@ namespace TrenerUstawki
                         zrobione.Add(l.Trim());
 
                 // Pierwsze uruchomienie z baza kart: przejrzyj tez stare logi (gry sie nie zdubluja)
-                bool bezKart = !File.Exists(Path.Combine(Pliki.Folder, "karty2.txt")) || !File.Exists(Walki.Plik);
+                bool bezKart = !File.Exists(Path.Combine(Pliki.Folder, "karty2.txt")) || !File.Exists(Walki.Plik)
+                               || !File.Exists(Path.Combine(Pliki.Folder, "agonie.txt"));
                 var pliki = new List<string>();
                 var tryby = new Dictionary<string, string>();
                 foreach (var f in Directory.GetDirectories(folderLogow, "Hearthstone_*"))
@@ -407,6 +408,7 @@ namespace TrenerUstawki
                     Pliki.Loguj("Import: " + p + " - dodano gier: " + dodane);
                 }
                 UzupelnijTryby(tryby);
+                Agonie.Zapisz();
             }
             catch (Exception ex)
             {

@@ -21,6 +21,9 @@ namespace TrenerUstawki
     {
         public bool WUstawce;
         public bool Duo;
+        public SortedDictionary<int, int> WynikiRund = new SortedDictionary<int, int>();   // runda -> wygrana 1/0
+        public List<int> NieuzytaMoc = new List<int>();
+        public bool MocDoUzycia;     // w karczmie: aktywna moc bohatera czeka na uzycie
         public MigawkaWalki PrzedWalka;   // w karczmie: nasza plansza teraz vs ostatnia znana plansza nastepnego rywala
         public bool Zakonczona;
         public bool Walka;
@@ -127,6 +130,10 @@ namespace TrenerUstawki
             _migawka = null;
             _migawkiRundy = new List<MigawkaWalki>();
             _plemionaKarczmy = new Dictionary<string, int>();
+            _martwe = new HashSet<int>();
+            _bloki = new List<KeyValuePair<int, List<int>>>();
+            _wynikiRund = new SortedDictionary<int, int>();
+            _nieuzytaMoc = new List<int>();
             _wygranaOstatnia = -1;
             _planszaRywala = new Dictionary<string, MigawkaWalki>();
             _duo = false;
@@ -235,6 +242,30 @@ namespace TrenerUstawki
             _biezaca = -1;
             Match m;
 
+            // Bloki: zapamietujemy wyzwolenia od martwych stronnikow, zeby nauczyc sie ich agonii
+            if (tresc.StartsWith("BLOCK_START", StringComparison.Ordinal))
+            {
+                int zrodlo = -1;
+                if (tresc.StartsWith("BLOCK_START BlockType=TRIGGER Entity=", StringComparison.Ordinal))
+                {
+                    var mz = ReBlokZrodlo.Match(tresc);
+                    int idZ;
+                    if (mz.Success && int.TryParse(mz.Groups[1].Value, out idZ) && _martwe.Contains(idZ))
+                        zrodlo = idZ;
+                }
+                _bloki.Add(new KeyValuePair<int, List<int>>(zrodlo, zrodlo >= 0 ? new List<int>() : null));
+            }
+            else if (tresc.StartsWith("BLOCK_END", StringComparison.Ordinal))
+            {
+                if (_bloki.Count > 0)
+                {
+                    var b = _bloki[_bloki.Count - 1];
+                    _bloki.RemoveAt(_bloki.Count - 1);
+                    if (b.Key >= 0 && b.Value.Count > 0)
+                        ZapiszAgonie(b.Key, b.Value);
+                }
+            }
+
             // Pierwszy atak w walce: zapamietaj plansze obu stron (po efektach z poczatku walki)
             if (_rywal != null && tresc.StartsWith("BLOCK_START BlockType=ATTACK", StringComparison.Ordinal))
             {
@@ -269,10 +300,24 @@ namespace TrenerUstawki
                     if (pidW >= 0 && _encjeGraczy.TryGetValue(pidW, out encW) && id == encW)
                         _wygranaOstatnia = m.Groups[3].Value == "1" ? 1 : 0;
                 }
+                if (tag == "ZONE" && m.Groups[3].Value == "GRAVEYARD")
+                    _martwe.Add(id);
                 // Nowa tura zakupow = runda walk zakonczona
                 if (tag == "TURN" && id == _gameEntityId)
                 {
                     int nowaTura;
+                    if (int.TryParse(m.Groups[3].Value, out nowaTura))
+                    {
+                        if (nowaTura % 2 == 0 && nowaTura > 0)
+                        {
+                            // Koniec zakupow: czy aktywna moc bohatera zostala nieuzyta
+                            var moc = MocBohatera();
+                            if (moc != null && Tekst(moc, "EXHAUSTED") != "1")
+                                _nieuzytaMoc.Add(nowaTura / 2);
+                        }
+                        else if (nowaTura % 2 == 1 && nowaTura >= 3 && _wygranaOstatnia >= 0)
+                            _wynikiRund[(nowaTura - 1) / 2] = _wygranaOstatnia;
+                    }
                     if (int.TryParse(m.Groups[3].Value, out nowaTura) && nowaTura % 2 == 1 && _migawkiRundy.Count > 0
                         && _migawkiRundy[0].Tura == (nowaTura - 1) / 2 && _zgloszonaRunda != _migawkiRundy[0].Tura)
                     {
@@ -291,6 +336,8 @@ namespace TrenerUstawki
                 _karty[_biezaca] = m.Groups[2].Value;
                 if (_rywal != null)
                     _encjaWalka[_biezaca] = _walka;
+                if (_bloki.Count > 0 && _bloki[_bloki.Count - 1].Key >= 0)
+                    _bloki[_bloki.Count - 1].Value.Add(_biezaca);
                 return;
             }
 
@@ -412,7 +459,8 @@ namespace TrenerUstawki
                     Jad = Tekst(t, "POISONOUS") == "1" || Tekst(t, "VENOMOUS") == "1",
                     Szal = Tekst(t, "WINDFURY") == "1" || Tekst(t, "MEGA_WINDFURY") == "1",
                     Agonia = Tekst(t, "DEATHRATTLE") == "1",
-                    Poziom = Math.Max(1, Liczba(t, "TECH_LEVEL"))
+                    Poziom = Math.Max(1, Liczba(t, "TECH_LEVEL")),
+                    Karta = KartaEncji(kv.Key)
                 };
                 if (st.Zdrowie <= 0)
                     continue;
@@ -430,6 +478,60 @@ namespace TrenerUstawki
         }
 
         private List<MigawkaWalki> _migawkiRundy = new List<MigawkaWalki>();
+        private static readonly Regex ReBlokZrodlo = new Regex(@"^BLOCK_START BlockType=TRIGGER Entity=\[.*?\bid=(\d+)\b", RegexOptions.Compiled);
+        private HashSet<int> _martwe = new HashSet<int>();
+        private List<KeyValuePair<int, List<int>>> _bloki = new List<KeyValuePair<int, List<int>>>();
+        private SortedDictionary<int, int> _wynikiRund = new SortedDictionary<int, int>();   // runda -> wygrana 1/0
+        private List<int> _nieuzytaMoc = new List<int>();   // rundy, w ktorych aktywna moc bohatera zostala nieuzyta
+
+        // Aktywna (nie pasywna) moc bohatera gracza
+        private Dictionary<string, string> MocBohatera()
+        {
+            int pid = LokalnyPlayerId();
+            if (pid < 0) return null;
+            foreach (var kv in _encje)
+            {
+                var t = kv.Value;
+                if (Tekst(t, "CARDTYPE") == "HERO_POWER" && Tekst(t, "ZONE") == "PLAY" && Liczba(t, "CONTROLLER") == pid
+                    && Tekst(t, "HIDE_COST") != "1")
+                    return t;
+            }
+            return null;
+        }
+
+        // Stronnicy przywolani przez agonie martwego stronnika - uczymy sie ich do symulatora
+        private void ZapiszAgonie(int zrodlo, List<int> utworzone)
+        {
+            string karta;
+            if (!_karty.TryGetValue(zrodlo, out karta) || string.IsNullOrEmpty(karta) || karta.StartsWith("TB_", StringComparison.Ordinal) || karta.Contains("HERO"))
+                return;
+            var zrodloTagi = Encja(zrodlo);
+            if (Tekst(zrodloTagi, "CARDTYPE") != "MINION")
+                return;
+            var tokeny = new List<StronnikSym>();
+            foreach (var id in utworzone)
+            {
+                var t = Encja(id);
+                if (t == null || Tekst(t, "CARDTYPE") != "MINION" || Liczba(t, "CREATOR") != zrodlo)
+                    continue;
+                string kt;
+                _karty.TryGetValue(id, out kt);
+                tokeny.Add(new StronnikSym
+                {
+                    Karta = kt,
+                    Atak = Liczba(t, "ATK"),
+                    Zdrowie = Liczba(t, "HEALTH"),
+                    Tarcza = Tekst(t, "DIVINE_SHIELD") == "1",
+                    Prowokacja = Tekst(t, "TAUNT") == "1",
+                    Odrodzenie = Tekst(t, "REBORN") == "1",
+                    Jad = Tekst(t, "POISONOUS") == "1" || Tekst(t, "VENOMOUS") == "1",
+                    Szal = Tekst(t, "WINDFURY") == "1" || Tekst(t, "MEGA_WINDFURY") == "1",
+                    Poziom = Math.Max(1, Liczba(t, "TECH_LEVEL"))
+                });
+            }
+            if (tokeny.Count > 0)
+                Agonie.Ucz(karta, tokeny);
+        }
 
         // Szanse przed walka: nasza obecna plansza kontra plansza nastepnego rywala z ostatniej walki z nim
         private MigawkaWalki PrzygotujPrzedWalka(int pid, int tura)
@@ -491,7 +593,8 @@ namespace TrenerUstawki
                     Jad = Tekst(t, "POISONOUS") == "1" || Tekst(t, "VENOMOUS") == "1",
                     Szal = Tekst(t, "WINDFURY") == "1" || Tekst(t, "MEGA_WINDFURY") == "1",
                     Agonia = Tekst(t, "DEATHRATTLE") == "1",
-                    Poziom = Math.Max(1, Liczba(t, "TECH_LEVEL"))
+                    Poziom = Math.Max(1, Liczba(t, "TECH_LEVEL")),
+                    Karta = KartaEncji(kv.Key)
                 });
             }
             return m.Nasi.Count > 0 ? m : null;
@@ -653,6 +756,12 @@ namespace TrenerUstawki
             int n;
             d.TryGetValue(k, out n);
             d[k] = n + 1;
+        }
+
+        private string KartaEncji(int id)
+        {
+            string k;
+            return _karty.TryGetValue(id, out k) ? k : null;
         }
 
         private string NazwaKarty(int id)
@@ -849,6 +958,14 @@ namespace TrenerUstawki
             s.Bitwa = _migawka;
             s.Bitwy = new List<MigawkaWalki>(_migawkiRundy);
             s.Duo = _duo;
+            s.WynikiRund = new SortedDictionary<int, int>(_wynikiRund);
+            s.NieuzytaMoc = new List<int>(_nieuzytaMoc);
+            if (!s.Walka && s.Tura > 0)
+            {
+                var moc = MocBohatera();
+                if (moc != null && Tekst(moc, "EXHAUSTED") != "1" && s.Zloto >= Liczba(moc, "COST"))
+                    s.MocDoUzycia = true;
+            }
             if (!s.Walka && s.Tura > 0)
                 s.PrzedWalka = PrzygotujPrzedWalka(pid, s.Tura);
             s.Plansza = plansza.OrderByDescending(k => k.Value).ThenBy(k => k.Key, StringComparer.Ordinal).ToList();

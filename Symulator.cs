@@ -5,13 +5,17 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Text;
 
 namespace TrenerUstawki
 {
     public class StronnikSym
     {
         public int Atak, Zdrowie, Pozycja, Poziom = 1;
+        public string Karta;      // CardID (do agonii)
         public bool Tarcza, Prowokacja, Odrodzenie, Jad, Szal, Agonia;
 
         public StronnikSym Kopia()
@@ -38,6 +42,97 @@ namespace TrenerUstawki
         public int Agonie
         {
             get { return Nasi.Count(m => m.Agonia) + Ich.Count(m => m.Agonia); }
+        }
+    }
+
+    // Agonie poznane z Twoich gier: kto (CardID) po smierci przywoluje jakich stronnikow
+    public static class Agonie
+    {
+        private static readonly object Blokada = new object();
+        private static Dictionary<string, List<StronnikSym>> _baza;
+        private static bool _zmiany;
+        private static DateTime _ostatniZapis = DateTime.MinValue;
+
+        private static string Plik { get { return Path.Combine(Pliki.Folder, "agonie.txt"); } }
+
+        private static void Wczytaj()
+        {
+            if (_baza != null) return;
+            _baza = new Dictionary<string, List<StronnikSym>>(StringComparer.Ordinal);
+            try
+            {
+                if (!File.Exists(Plik)) return;
+                foreach (var l in File.ReadAllLines(Plik, Encoding.UTF8))
+                {
+                    var c = l.Split('\t');
+                    if (c.Length < 2) continue;
+                    var lista = new List<StronnikSym>();
+                    foreach (var tk in c[1].Split(';'))
+                    {
+                        var p = tk.Split(',');
+                        if (p.Length < 5) continue;
+                        int a, h, poz;
+                        int.TryParse(p[1], out a);
+                        int.TryParse(p[2], out h);
+                        int.TryParse(p[3], out poz);
+                        string f = p[4];
+                        lista.Add(new StronnikSym
+                        {
+                            Karta = p[0], Atak = a, Zdrowie = h, Poziom = Math.Max(1, poz),
+                            Tarcza = f.Contains("t"), Prowokacja = f.Contains("p"), Odrodzenie = f.Contains("o"), Jad = f.Contains("j"), Szal = f.Contains("s")
+                        });
+                    }
+                    if (lista.Count > 0) _baza[c[0]] = lista;
+                }
+            }
+            catch (Exception ex) { Pliki.Loguj("Agonie: " + ex.Message); }
+        }
+
+        public static void Ucz(string karta, List<StronnikSym> tokeny)
+        {
+            lock (Blokada)
+            {
+                Wczytaj();
+                _baza[karta] = tokeny.Take(7).ToList();
+                _zmiany = true;
+                if ((DateTime.Now - _ostatniZapis).TotalMinutes > 2)
+                    Zapisz();
+            }
+        }
+
+        public static List<StronnikSym> Dla(string karta)
+        {
+            if (karta == null) return null;
+            lock (Blokada)
+            {
+                Wczytaj();
+                List<StronnikSym> l;
+                return _baza.TryGetValue(karta, out l) ? l : null;
+            }
+        }
+
+        public static int Ile
+        {
+            get { lock (Blokada) { Wczytaj(); return _baza.Count; } }
+        }
+
+        public static void Zapisz()
+        {
+            lock (Blokada)
+            {
+                if (!_zmiany || _baza == null) return;
+                try
+                {
+                    Directory.CreateDirectory(Pliki.Folder);
+                    var linie = _baza.Select(kv => kv.Key + "\t" + string.Join(";", kv.Value.Select(s =>
+                        s.Karta + "," + s.Atak + "," + s.Zdrowie + "," + s.Poziom + "," +
+                        (s.Tarcza ? "t" : "") + (s.Prowokacja ? "p" : "") + (s.Odrodzenie ? "o" : "") + (s.Jad ? "j" : "") + (s.Szal ? "s" : "") + "-").ToArray()));
+                    File.WriteAllLines(Plik, linie.ToArray(), new UTF8Encoding(true));
+                    _zmiany = false;
+                    _ostatniZapis = DateTime.Now;
+                }
+                catch (Exception ex) { Pliki.Loguj("Agonie (zapis): " + ex.Message); }
+            }
         }
     }
 
@@ -142,19 +237,27 @@ namespace TrenerUstawki
             {
                 var m = strona[i];
                 if (m.Zdrowie > 0) continue;
-                if (m.Odrodzenie)
+                strona.RemoveAt(i);
+                int wstawione = 0;
+                // Agonia poznana z Twoich gier: przywolani stronnicy wchodza w miejsce martwego
+                var tokeny = Agonie.Dla(m.Karta);
+                if (tokeny != null)
+                    foreach (var t in tokeny)
+                    {
+                        if (strona.Count >= 7) break;
+                        strona.Insert(i + wstawione, t.Kopia());
+                        wstawione++;
+                    }
+                if (m.Odrodzenie && strona.Count < 7)
                 {
                     var n = m.Kopia();
                     n.Zdrowie = 1;
                     n.Odrodzenie = false;
                     n.Tarcza = false;
-                    strona[i] = n;
+                    strona.Insert(i + wstawione, n);
+                    wstawione++;
                 }
-                else
-                {
-                    strona.RemoveAt(i);
-                    i--;
-                }
+                i += wstawione - 1;
             }
         }
     }

@@ -63,6 +63,8 @@ namespace TrenerUstawki
         private readonly PanelOkno _panelLobby = new PanelOkno("lobby", "Lobby i rywale", 0.005, 0.60, 330);
         private readonly PanelOkno _panelWalka = new PanelOkno("walka", "Walka", 0.40, 0.035, 360);
         private readonly PanelOkno _panelEliminacja = new PanelOkno("eliminacja", "Eliminacja", 0.60, 0.035, 260);
+        private readonly PanelOkno _panelPodsumowanie = new PanelOkno("podsumowanie", "Podsumowanie gry", 0.36, 0.22, 470);
+        private string _podsumowanieZamknieteDla;
         private string _wybranyBuild;      // Id buildu wybranego do grania
         private string _graWyboru;         // gra, w ktorej go wybrano
         private int _symWalka = -1;
@@ -154,12 +156,14 @@ namespace TrenerUstawki
                 }
                 _strzalka.Close();
                 Karty.Zapisz();
+                Agonie.Zapisz();
                 _etykiety.Close();
                 _znaczniki.Close();
                 _panelBuildy.Close();
                 _panelLobby.Close();
                 _panelWalka.Close();
                 _panelEliminacja.Close();
+                _panelPodsumowanie.Close();
             };
         }
 
@@ -231,6 +235,7 @@ namespace TrenerUstawki
                     _panelLobby.Schowaj();
                     _panelWalka.Schowaj();
                     _panelEliminacja.Schowaj();
+                    _panelPodsumowanie.Schowaj();
                     return;
                 }
                 if (Visibility != Visibility.Visible)
@@ -243,6 +248,8 @@ namespace TrenerUstawki
                 _panelLobby.Pokaz(wGrze ? WierszeLobby(_widok) : null, sk);
                 _panelWalka.Pokaz(wGrze && _notatki.SymulatorWalki ? WierszeWalki(_stan) : null, sk);
                 _panelEliminacja.Pokaz(wGrze && _notatki.SymulatorWalki ? WierszeEliminacji(_stan) : null, sk);
+                _panelPodsumowanie.Pokaz(_widok.WUstawce && _widok.Zakonczona && _widok.Miejsce > 0 && _podsumowanieZamknieteDla != _widok.StartGry
+                                         ? WierszePodsumowania(_widok) : null, sk);
             }
             catch (Exception ex)
             {
@@ -345,6 +352,10 @@ namespace TrenerUstawki
                 linie.Add(L("Twoja plansza: " + string.Join(", ",
                     s.Plansza.Select(p => p.Value + "x " + Nazwa(p.Key)).ToArray()), Bialy, false));
             }
+
+            // Przypomnienie o niewykorzystanej mocy bohatera
+            if (!s.Walka && s.MocDoUzycia)
+                linie.Add(L("Moc bohatera jeszcze nieużyta w tej turze.", Niebieski, false));
 
             // Potrojne (tylko w karczmie)
             if (!s.Walka && s.Pary.Count > 0)
@@ -585,12 +596,179 @@ namespace TrenerUstawki
                 w.Add(new Wiersz("Następna walka: " + s.PrzedWalka.Rywal +
                                  (s.PrzedWalka.StaraPlansza > 1 ? " (plansza sprzed " + s.PrzedWalka.StaraPlansza + " tur)" : ""), Szary, false) { Rozmiar = 12 });
                 linia = new Wiersz("Wygrana " + Proc(r[0]) + "   Remis " + Proc(r[1]) + "   Porażka " + Proc(r[2]), r[0] >= r[2] ? Zielony : Pomaranczowy, true);
+                linia.Rozmiar = 15;
+                w.Add(linia);
+                string ust = PodpowiedzUstawienia(s.PrzedWalka);
+                if (ust != null)
+                    w.Add(new Wiersz(ust, Niebieski, false) { Rozmiar = 12 });
+                return w;
             }
             else
                 linia = new Wiersz("Eliminacja " + Proc(r[3]) + (r[4] > 0.005 ? "   Ryzyko " + Proc(r[4]) : ""),
                                    r[4] > 0.005 ? Czerwony : r[3] >= 0.5 ? Zielony : Bialy, true);
             linia.Rozmiar = 15;
             w.Add(linia);
+            return w;
+        }
+
+        // Podpowiedz ustawienia stronnikow: szukamy zamian miejsc, ktore poprawiaja szanse (w tle)
+        private string _kluczUstawienia;
+        private volatile string _podpowiedzUstawienia;
+
+        private string PodpowiedzUstawienia(MigawkaWalki m)
+        {
+            if (m == null || m.Nasi.Count < 2 || m.Ich.Count == 0)
+                return null;
+            string klucz = _kluczPrzed;
+            if (klucz != _kluczUstawienia)
+            {
+                _kluczUstawienia = klucz;
+                _podpowiedzUstawienia = null;
+                var kopia = new MigawkaWalki
+                {
+                    Walka = m.Walka, Tura = m.Tura, NaszPoziom = m.NaszPoziom, IchPoziom = m.IchPoziom,
+                    NaszeZycie = m.NaszeZycie, IchZycie = m.IchZycie, LimitObrazen = m.LimitObrazen,
+                    Nasi = m.Nasi.OrderBy(x => x.Pozycja).Select(x => x.Kopia()).ToList(),
+                    Ich = m.Ich.Select(x => x.Kopia()).ToList()
+                };
+                var watek = new System.Threading.Thread(() => LiczUstawienie(kopia, klucz));
+                watek.IsBackground = true;
+                watek.Priority = System.Threading.ThreadPriority.BelowNormal;
+                watek.Start();
+            }
+            return _podpowiedzUstawienia;
+        }
+
+        private void LiczUstawienie(MigawkaWalki m, string klucz)
+        {
+            try
+            {
+                for (int i = 0; i < m.Nasi.Count; i++) m.Nasi[i].Pozycja = i + 1;
+                double start = Symulator.Licz(m, 800)[0];
+                double najlepsza = start;
+                for (int krok = 0; krok < 3; krok++)
+                {
+                    int bi = -1, bj = -1;
+                    double bw = najlepsza;
+                    for (int i = 0; i < m.Nasi.Count; i++)
+                        for (int j = i + 1; j < m.Nasi.Count; j++)
+                        {
+                            Zamien(m, i, j);
+                            double p = Symulator.Licz(m, 800)[0];
+                            Zamien(m, i, j);
+                            if (p > bw + 0.02) { bw = p; bi = i; bj = j; }
+                        }
+                    if (bi < 0) break;
+                    Zamien(m, bi, bj);
+                    najlepsza = bw;
+                }
+                if (klucz != _kluczUstawienia)
+                    return;
+                if (najlepsza - start >= 0.05)
+                {
+                    var nazwy = m.Nasi.OrderBy(x => x.Pozycja)
+                                      .Select(x => x.Karta == null ? "?" : (Karty.Nazwa(x.Karta.EndsWith("_G") ? x.Karta.Substring(0, x.Karta.Length - 2) : x.Karta) ?? "?"))
+                                      .ToArray();
+                    _podpowiedzUstawienia = "Lepsze ustawienie (+" + Math.Round((najlepsza - start) * 100) + " pkt wygranej przed poprawką): " + string.Join(", ", nazwy);
+                }
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("Ustawienie: " + ex.Message);
+            }
+        }
+
+        private static void Zamien(MigawkaWalki m, int i, int j)
+        {
+            int p = m.Nasi[i].Pozycja;
+            m.Nasi[i].Pozycja = m.Nasi[j].Pozycja;
+            m.Nasi[j].Pozycja = p;
+        }
+
+        // Podsumowanie po grze: tempo poziomow, walki, moc bohatera i wskazowki
+        private List<Wiersz> WierszePodsumowania(StanGry s)
+        {
+            var w = new List<Wiersz>();
+            string start = s.StartGry;
+            w.Add(new Wiersz("Miejsce: " + s.Miejsce + (s.Duo ? " (duo)" : ""), s.Miejsce <= (s.Duo ? 2 : 4) ? Zielony : Pomaranczowy, true) { Rozmiar = 16 });
+            try
+            {
+                var tryb = s.Duo ? "duo" : "solo";
+                var hist = Historia.Wczytaj().Where(h => h.Tryb == tryb).ToList();
+                if (hist.Count >= 3)
+                    w.Add(new Wiersz("Twoja średnia: " + hist.Average(h => h.Miejsce).ToString("0.0", CultureInfo.GetCultureInfo("pl-PL")) + " (" + hist.Count + " gier)", Szary, false));
+            }
+            catch (Exception) { }
+
+            var wskazowki = new List<string>();
+            int[] plan = { 0, 0, 2, 5, 7, 9, 11 };
+            w.Add(new Wiersz("", Bialy, false));
+            w.Add(new Wiersz("TEMPO POZIOMÓW", Zloty, true) { Rozmiar = 12 });
+            int najwiecejSpoznienia = 0, poziomSpoznienia = 0;
+            for (int p = 3; p <= 6; p++)
+            {
+                int t;
+                if (!s.TuraPoziomu.TryGetValue(p, out t)) continue;
+                int roznica = t - plan[p];
+                Brush k = roznica >= 2 ? Pomaranczowy : roznica <= -2 ? Niebieski : Zielony;
+                w.Add(new Wiersz("Poziom " + p + " w turze " + t + " (plan: " + plan[p] + ")" +
+                                 (roznica > 0 ? " – " + roznica + " " + (roznica == 1 ? "tura" : "tury") + " później" : roznica < 0 ? " – " + (-roznica) + " wcześniej" : ""), k, false));
+                if (roznica > najwiecejSpoznienia) { najwiecejSpoznienia = roznica; poziomSpoznienia = p; }
+            }
+            if (najwiecejSpoznienia >= 2)
+                wskazowki.Add("Poziom " + poziomSpoznienia + " wszedł o " + najwiecejSpoznienia + " tury za późno – w tej fazie gry częściej podnoś poziom.");
+
+            if (s.WynikiRund.Count > 0)
+            {
+                int wyg = s.WynikiRund.Count(x => x.Value == 1), prz = s.WynikiRund.Count - wyg;
+                int seria = 0, najdl = 0, koniec = 0;
+                foreach (var r in s.WynikiRund)
+                {
+                    seria = r.Value == 1 ? 0 : seria + 1;
+                    if (seria > najdl) { najdl = seria; koniec = r.Key; }
+                }
+                w.Add(new Wiersz("", Bialy, false));
+                w.Add(new Wiersz("WALKI", Zloty, true) { Rozmiar = 12 });
+                w.Add(new Wiersz("Wygrane: " + wyg + ", przegrane lub remisy: " + prz, Bialy, false));
+                if (najdl >= 3)
+                {
+                    int odT = koniec - najdl + 1;
+                    w.Add(new Wiersz("Najdłuższa seria bez wygranej: " + najdl + " (tury " + odT + "–" + koniec + ")", Pomaranczowy, false));
+                    // Czy seria zaczela sie zaraz po szybkim podniesieniu poziomu?
+                    var szybki = s.TuraPoziomu.Where(x => x.Key >= 3 && x.Value < plan[Math.Min(6, x.Key)] && x.Value >= odT - 2 && x.Value <= odT).ToList();
+                    if (szybki.Count > 0)
+                        wskazowki.Add("Seria porażek zaczęła się zaraz po szybkim poziomie " + szybki[0].Key + " – w takich momentach najpierw wzmocnij planszę.");
+                    else
+                        wskazowki.Add("W serii porażek (tury " + odT + "–" + koniec + ") lepiej wzmacniać planszę niż podnosić poziom.");
+                }
+            }
+
+            if (s.NieuzytaMoc.Count >= 2)
+            {
+                w.Add(new Wiersz("Moc bohatera nieużyta w " + s.NieuzytaMoc.Count + " turach (" + string.Join(", ", s.NieuzytaMoc.Take(6).Select(x => x.ToString()).ToArray()) + ")", Pomaranczowy, false));
+                if (s.NieuzytaMoc.Count >= 3)
+                    wskazowki.Add("Pamiętaj o mocy bohatera – to darmowa wartość w każdej turze.");
+            }
+
+            string moje = s.GlownePlemie;
+            if (moje != null)
+            {
+                int ilu = s.Rywale.Count(r => r.GlownePlemie == moje);
+                if (ilu >= 2)
+                    wskazowki.Add(Nazwa(moje) + " zbierało też " + ilu + " rywali – przy takiej konkurencji szybciej zmieniaj kierunek.");
+            }
+
+            if (wskazowki.Count > 0)
+            {
+                w.Add(new Wiersz("", Bialy, false));
+                w.Add(new Wiersz("WSKAZÓWKI NA NASTĘPNĄ GRĘ", Zloty, true) { Rozmiar = 12 });
+                foreach (var x in wskazowki.Take(3))
+                    w.Add(new Wiersz("• " + x, Bialy, false));
+            }
+            w.Add(new Wiersz("", Bialy, false));
+            var zamknij = new Wiersz("× Zamknij podsumowanie", Pomaranczowy, false);
+            zamknij.Klik = () => { _podsumowanieZamknieteDla = start; };
+            w.Add(zamknij);
             return w;
         }
 
@@ -663,10 +841,12 @@ namespace TrenerUstawki
                 }
                 if (_oknoPostepu == null)
                 {
-                    _tekstPostepu = new TextBlock { Foreground = Bialy, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
-                    _pasekPostepu = new ProgressBar { Height = 14, Width = 340, Minimum = 0, Maximum = 1 };
+                    _tekstPostepu = new TextBlock { Foreground = Bialy, FontSize = 16, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14), MaxWidth = 480 };
+                    _pasekPostepu = new ProgressBar { Height = 22, Width = 480, Minimum = 0, Maximum = 1,
+                                                      Foreground = new SolidColorBrush(Color.FromRgb(232, 192, 74)),
+                                                      Background = new SolidColorBrush(Color.FromRgb(40, 40, 52)) };
                     var panel = new StackPanel();
-                    panel.Children.Add(new TextBlock { Text = "AKTUALIZACJA TRENERA", Foreground = Zloty, FontWeight = FontWeights.Bold, FontSize = 12, Margin = new Thickness(0, 0, 0, 4) });
+                    panel.Children.Add(new TextBlock { Text = "Aktualizacja Trenera Ustawki", Foreground = Zloty, FontWeight = FontWeights.Bold, FontSize = 22, Margin = new Thickness(0, 0, 0, 10) });
                     panel.Children.Add(_tekstPostepu);
                     panel.Children.Add(_pasekPostepu);
                     _oknoPostepu = new Window
@@ -677,11 +857,11 @@ namespace TrenerUstawki
                         {
                             Background = new SolidColorBrush(Color.FromArgb(235, 18, 18, 26)),
                             BorderBrush = new SolidColorBrush(Color.FromArgb(240, 201, 162, 39)), BorderThickness = new Thickness(2),
-                            CornerRadius = new CornerRadius(7), Padding = new Thickness(14, 10, 14, 12), Child = panel
+                            CornerRadius = new CornerRadius(10), Padding = new Thickness(28, 22, 28, 26), Child = panel,
+                            Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 30, ShadowDepth = 0, Opacity = 0.8 }
                         }
                     };
-                    _oknoPostepu.Left = SystemParameters.WorkArea.Left + SystemParameters.WorkArea.Width / 2 - 190;
-                    _oknoPostepu.Top = SystemParameters.WorkArea.Top + 80;
+                    _oknoPostepu.WindowStartupLocation = WindowStartupLocation.CenterScreen;
                     _oknoPostepu.Show();
                 }
                 _tekstPostepu.Text = tekst;
