@@ -182,7 +182,8 @@ namespace TrenerUstawki
                 // Po recznym uruchomieniu okno widac przez 15 s; przy autostarcie od razu sie chowa
                 bool widoczny = _notatki.ZawszeWidoczny || _zawszeZMenu || DateTime.Now < _pokazDo
                                 || hsNaWierzchu
-                                || (!_autostart && (DateTime.Now - _start).TotalSeconds < 15);
+                                || (!_autostart && (DateTime.Now - _start).TotalSeconds < 15)
+                                || (_zaktualizowano && (DateTime.Now - _start).TotalSeconds < 45);
                 if (!widoczny)
                 {
                     if (Visibility == Visibility.Visible) Hide();
@@ -236,6 +237,16 @@ namespace TrenerUstawki
             else
             {
                 RysujGre(s, linie);
+            }
+
+            if (_zaktualizowano && (DateTime.Now - _start).TotalSeconds < 45)
+            {
+                var info = new List<Tuple<string, Brush, bool>>();
+                info.Add(L("Zaktualizowano pomyślnie do wersji " + Aktualizacje.Wersja + "!", Zielony, true));
+                foreach (var z in Aktualizacje.CoNowego)
+                    info.Add(L("+ " + z, Zielony, false));
+                info.Add(L("", Bialy, false));
+                linie.InsertRange(0, info);
             }
 
             if (Aktualizacje.DostepnaWersja > Aktualizacje.Wersja)
@@ -350,6 +361,21 @@ namespace TrenerUstawki
         private static Tuple<string, Brush, bool> L(string t, Brush b, bool pogrubiony)
         {
             return Tuple.Create(t, b, pogrubiony);
+        }
+
+        private void PokazZmiany()
+        {
+            try
+            {
+                Directory.CreateDirectory(Pliki.Folder);
+                string plik = Path.Combine(Pliki.Folder, "co_nowego.txt");
+                File.WriteAllText(plik, Aktualizacje.HistoriaZmian(), new UTF8Encoding(true));
+                Process.Start("notepad.exe", "\"" + plik + "\"");
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("Co nowego: " + ex.Message);
+            }
         }
 
         private void PowiadomOAktualizacji()
@@ -579,6 +605,9 @@ namespace TrenerUstawki
                 var stat = new System.Windows.Forms.ToolStripMenuItem("Statystyki moich gier");
                 stat.Click += delegate { PokazStatystyki(); };
                 menu.Items.Add(stat);
+                var zmiany = new System.Windows.Forms.ToolStripMenuItem("Co nowego (wersja " + Aktualizacje.Wersja + ")");
+                zmiany.Click += delegate { PokazZmiany(); };
+                menu.Items.Add(zmiany);
 
                 _ikonaAutostart = new System.Windows.Forms.ToolStripMenuItem("Uruchamiaj z Windows");
                 _ikonaAutostart.Click += delegate
@@ -634,9 +663,12 @@ namespace TrenerUstawki
                         "Włączyłem zapis logu gry w Hearthstone. Jeśli gra jest włączona, uruchom ją ponownie.",
                         System.Windows.Forms.ToolTipIcon.Info);
                 else if (_zaktualizowano)
-                    _ikona.ShowBalloonTip(5000, "Trener Ustawki zaktualizowany",
-                        "Działa nowa wersja " + Aktualizacje.Wersja + ".",
+                {
+                    string opis = "Co nowego: " + string.Join(" ", Aktualizacje.CoNowego);
+                    if (opis.Length > 250) opis = opis.Substring(0, 247) + "...";
+                    _ikona.ShowBalloonTip(10000, "Zaktualizowano pomyślnie do wersji " + Aktualizacje.Wersja, opis,
                         System.Windows.Forms.ToolTipIcon.Info);
+                }
                 else if (!_autostart)
                     _ikona.ShowBalloonTip(4000, "Trener Ustawki działa",
                         "Ikona Trenera jest tutaj, przy zegarze. Prawy klik: menu i zamykanie.",

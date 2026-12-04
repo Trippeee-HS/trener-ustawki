@@ -14,10 +14,48 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 6;
+        public const int Wersja = 7;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
+
+        // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
+        public static readonly string[][] Zmiany =
+        {
+            new[] { "7",
+                "Powiadomienie o udanej aktualizacji z listą zmian.",
+                "Menu ikony: „Co nowego” – pełna historia zmian." },
+            new[] { "6",
+                "Napisy nad portretami przy wyborze bohatera: ranking, średnie miejsce, najlepsze plemiona.",
+                "Powiadomienie w grze o nowej wersji i opcja „Zaktualizuj teraz”." },
+            new[] { "5",
+                "Ocena bohaterów przy wyborze (statystyki Firestone).",
+                "Strzałka nad przyciskiem ulepszenia karczmy.",
+                "Automatyczne aktualizacje z GitHub.",
+                "Ikona przy zegarze z menu i zamykaniem." },
+            new[] { "2-4",
+                "Historia gier i statystyki, plansze rywali, pary do potrojenia, złoto i koszt ulepszenia, notatki o bohaterach, autostart." },
+        };
+
+        public static string[] CoNowego
+        {
+            get { return Zmiany[0].Skip(1).ToArray(); }
+        }
+
+        public static string HistoriaZmian()
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("TRENER USTAWKI - historia zmian");
+            sb.AppendLine("Twoja wersja: " + Wersja);
+            foreach (var z in Zmiany)
+            {
+                sb.AppendLine();
+                sb.AppendLine("Wersja " + z[0] + ":");
+                foreach (var l in z.Skip(1))
+                    sb.AppendLine("  - " + l);
+            }
+            return sb.ToString();
+        }
 
         public static volatile int DostepnaWersja;
         public static volatile string Stan;          // tekst do pokazania w menu
