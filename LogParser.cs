@@ -471,18 +471,18 @@ namespace TrenerUstawki
 
             // Opcje bohatera: bohaterowie w rece gracza (dziala tez po "Zamien"),
             // a gdy ich nie widac - encje z wyboru MULLIGAN.
-            var wRece = new List<KeyValuePair<int, int>>(); // id, pozycja
+            var bohaterowieWRece = new List<KeyValuePair<int, int>>(); // id, pozycja
             if (s.Tura <= 0 && pid >= 0)
             {
                 foreach (var kv in _encje)
                 {
                     if (Tekst(kv.Value, "CARDTYPE") == "HERO" && Tekst(kv.Value, "ZONE") == "HAND"
                         && Liczba(kv.Value, "CONTROLLER") == pid)
-                        wRece.Add(new KeyValuePair<int, int>(kv.Key, Liczba(kv.Value, "ZONE_POSITION")));
+                        bohaterowieWRece.Add(new KeyValuePair<int, int>(kv.Key, Liczba(kv.Value, "ZONE_POSITION")));
                 }
             }
-            var idOpcji = wRece.Count > 0
-                ? wRece.OrderBy(x => x.Value).Select(x => x.Key).ToList()
+            var idOpcji = bohaterowieWRece.Count > 0
+                ? bohaterowieWRece.OrderBy(x => x.Value).Select(x => x.Key).ToList()
                 : _opcjeBohatera;
             foreach (var id in idOpcji)
             {
