@@ -139,6 +139,7 @@ namespace TrenerUstawki
                     _ikona.Dispose();
                 }
                 _strzalka.Close();
+                Karty.Zapisz();
                 _etykiety.Close();
             };
         }
@@ -172,6 +173,7 @@ namespace TrenerUstawki
                 {
                     _ostatniaMinuta = DateTime.Now;
                     Bohaterowie.Odswiez();
+                    Buildy.Odswiez();
                     Aktualizacje.Sprawdz(false);
                     PowiadomOAktualizacji();
                 }
@@ -334,6 +336,8 @@ namespace TrenerUstawki
                 }
             }
 
+            RysujBuildy(s, linie);
+
             // Notatki: plemiona z lobby, bohater, zawsze
             foreach (var p in s.PlemionaWGrze)
             {
@@ -367,6 +371,51 @@ namespace TrenerUstawki
         private static Tuple<string, Brush, bool> L(string t, Brush b, bool pogrubiony)
         {
             return Tuple.Create(t, b, pogrubiony);
+        }
+
+        // Buildy pasujace do tej gry: postep kluczowych kart
+        private void RysujBuildy(StanGry s, List<Tuple<string, Brush, bool>> linie)
+        {
+            if (!Buildy.MamDane || s.PlemionaWGrze.Count < 4)
+                return;
+            var lista = Buildy.Dopasuj(s);
+            if (lista.Count == 0)
+                return;
+            linie.Add(L("", Bialy, false));
+            linie.Add(L("Buildy w tej grze (Firestone):", Zloty, true));
+            var twoj = lista[0].Mam >= 2 ? lista[0] : null;
+            foreach (var p in lista.Take(3))
+            {
+                var b = p.Build;
+                Brush kolor = p == twoj ? Zielony : Bialy;
+                linie.Add(L((p == twoj ? "> " : "") + b.Nazwa + "  [" + b.Ocena + ", " + b.TrudnoscPl + "]  masz " + p.Mam + "/" + p.Wszystkich,
+                            kolor, p == twoj));
+                if (p.Brakujace.Count > 0 && (p == twoj || p.Mam > 0 || twoj == null))
+                    linie.Add(L("    szukaj: " + string.Join(", ", p.Brakujace.Take(4).ToArray()), Szary, false));
+            }
+            if (twoj != null && !string.IsNullOrEmpty(twoj.Build.KiedyWejsc))
+                linie.Add(L("    wejdź, gdy masz: " + twoj.Build.KiedyWejsc, Szary, false));
+        }
+
+        private void PokazPoradnik()
+        {
+            try
+            {
+                if (!Buildy.MamDane)
+                {
+                    Buildy.Odswiez();
+                    MessageBox.Show("Pobieram listę buildów – spróbuj za chwilę (potrzebny internet).", "Trener Ustawki");
+                    return;
+                }
+                Directory.CreateDirectory(Pliki.Folder);
+                string plik = Path.Combine(Pliki.Folder, "buildy.html");
+                File.WriteAllText(plik, Buildy.Html(_stan), new UTF8Encoding(true));
+                Process.Start(new ProcessStartInfo(plik) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("Poradnik: " + ex);
+            }
         }
 
         private void PokazZmiany()
@@ -611,6 +660,9 @@ namespace TrenerUstawki
                 var stat = new System.Windows.Forms.ToolStripMenuItem("Statystyki moich gier");
                 stat.Click += delegate { PokazStatystyki(); };
                 menu.Items.Add(stat);
+                var poradnik = new System.Windows.Forms.ToolStripMenuItem("Poradnik buildów");
+                poradnik.Click += delegate { PokazPoradnik(); };
+                menu.Items.Add(poradnik);
                 var zmiany = new System.Windows.Forms.ToolStripMenuItem("Co nowego (wersja " + Aktualizacje.Wersja + ")");
                 zmiany.Click += delegate { PokazZmiany(); };
                 menu.Items.Add(zmiany);

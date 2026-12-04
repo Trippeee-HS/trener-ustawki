@@ -309,6 +309,8 @@ namespace TrenerUstawki
                     foreach (var l in File.ReadAllLines(Pliki.Zaimportowane))
                         zrobione.Add(l.Trim());
 
+                // Pierwsze uruchomienie z baza kart: przejrzyj tez stare logi (gry sie nie zdubluja)
+                bool bezKart = !File.Exists(Path.Combine(Pliki.Folder, "karty.txt"));
                 var pliki = new List<string>();
                 foreach (var f in Directory.GetDirectories(folderLogow, "Hearthstone_*"))
                 {
@@ -326,13 +328,13 @@ namespace TrenerUstawki
                         continue;
                     var info = new FileInfo(p);
                     string znacznik = p + "|" + info.Length;
-                    if (zrobione.Contains(znacznik))
+                    if (zrobione.Contains(znacznik) && !bezKart)
                         continue;
 
                     int dodane = 0;
                     var parser = new LogParser();
                     string plik = p;
-                    parser.PrzedNowaGra = s => { if (Zapisz(plik, s)) dodane++; };
+                    parser.PrzedNowaGra = s => { Karty.Scal(s); if (Zapisz(plik, s)) dodane++; };
                     using (var fs = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                     using (var sr = new StreamReader(fs, Encoding.UTF8))
                     {
@@ -343,11 +345,15 @@ namespace TrenerUstawki
                                 parser.Linia(linia);
                         }
                     }
-                    if (Zapisz(p, parser.Stan()))
+                    var ostatnia = parser.Stan();
+                    Karty.Scal(ostatnia);
+                    Karty.Zapisz();
+                    if (Zapisz(p, ostatnia))
                         dodane++;
 
                     Directory.CreateDirectory(Pliki.Folder);
-                    File.AppendAllText(Pliki.Zaimportowane, znacznik + Environment.NewLine);
+                    if (!zrobione.Contains(znacznik))
+                        File.AppendAllText(Pliki.Zaimportowane, znacznik + Environment.NewLine);
                     Pliki.Loguj("Import: " + p + " - dodano gier: " + dodane);
                 }
             }
@@ -496,6 +502,7 @@ namespace TrenerUstawki
             var s = _parser.Stan();
             if (s.Zakonczona)
                 Historia.Zapisz(_plik, s);
+            Karty.Scal(s);
             lock (_blokada)
             {
                 _stan = s;

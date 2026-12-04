@@ -35,6 +35,10 @@ namespace TrenerUstawki
         public List<string> PlemionaWGrze = new List<string>();
         public List<KeyValuePair<string, int>> Pary = new List<KeyValuePair<string, int>>();
         public List<Rywal> Rywale = new List<Rywal>();
+        // Karty widziane w tej grze: CardID -> (nazwa z logu lub null, plemiona po przecinku)
+        public Dictionary<string, KeyValuePair<string, string>> WidzianeKarty = new Dictionary<string, KeyValuePair<string, string>>();
+        public HashSet<string> KartyWPuli = new HashSet<string>();     // CardID stronnikow z puli tej gry
+        public HashSet<string> MojeKarty = new HashSet<string>();      // CardID (bez _G) na planszy i w rece
         public Dictionary<int, int> TuraPoziomu = new Dictionary<int, int>();
         public List<KeyValuePair<string, string>> OpcjeBohatera = new List<KeyValuePair<string, string>>(); // nazwa, CardID
         public bool OpcjeWKolejnosci;   // true = od lewej do prawej, jak na ekranie
@@ -578,6 +582,25 @@ namespace TrenerUstawki
                         rywale[rywal] = lista;
                     }
                     lista.Add(new KeyValuePair<int, HashSet<string>>(kv.Key, plemiona));
+                }
+
+                // Baza kart (polskie nazwy i plemiona) oraz karty gracza do buildow
+                if (stronnik && !string.IsNullOrEmpty(karta))
+                {
+                    string bazowa = karta.EndsWith("_G", StringComparison.Ordinal) ? karta.Substring(0, karta.Length - 2) : karta;
+                    if (zPuli)
+                        s.KartyWPuli.Add(bazowa);
+                    if (naPlanszy || wRece)
+                        s.MojeKarty.Add(bazowa);
+                    if (bazowa == karta)
+                    {
+                        string nz;
+                        _nazwy.TryGetValue(kv.Key, out nz);
+                        KeyValuePair<string, string> stara;
+                        if (!s.WidzianeKarty.TryGetValue(karta, out stara) || (stara.Key == null && nz != null))
+                            s.WidzianeKarty[karta] = new KeyValuePair<string, string>(nz,
+                                string.Join(",", PlemionaEncji(t).OrderBy(x => x, StringComparer.Ordinal).ToArray()));
+                    }
                 }
 
                 // Kandydaci do potrojenia: zwykle (nie zlote) kopie tej samej karty

@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 7;
+        public const int Wersja = 8;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,10 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "8",
+                "Buildy w grze: pasujące do plemion w lobby, ocena S/A/B/C, ile kluczowych kart masz i których szukać.",
+                "Menu ikony: „Poradnik buildów” – wszystkie buildy z kartami kluczowymi i dodatkami.",
+                "Polskie nazwy kart zbierane z Twoich gier." },
             new[] { "7",
                 "Powiadomienie o udanej aktualizacji z listą zmian.",
                 "Menu ikony: „Co nowego” – pełna historia zmian.",

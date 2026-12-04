@@ -13,6 +13,7 @@ Kolejne wersje Trener instaluje sam (po zamknięciu Hearthstone).
 - plan podnoszenia poziomu karczmy, złoto, koszt ulepszenia i strzałka nad przyciskiem ulepszenia,
 - ocena bohaterów przy wyborze (publiczne statystyki Firestone) – w okienku i nad portretami bohaterów,
 - plemiona w grze, plansze rywali, pary do potrojenia,
+- buildy pasujące do plemion w grze i poradnik buildów (dane Firestone),
 - historia gier i statystyki,
 - notatki o plemionach i bohaterach.
 
