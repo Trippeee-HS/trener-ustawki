@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 16;
+        public const int Wersja = 17;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,8 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "17",
+                "Aktualizacje instalują się same, bez klikania, także przy włączonym Hearthstone – byle nie w trakcie gry (np. w menu albo między grami). Trener sprawdza nowe wersje co 20 minut." },
             new[] { "16",
                 "Podsumowanie po grze: tempo poziomów względem planu, walki, seria porażek, moc bohatera i wskazówki na następną grę.",
                 "Podpowiedź ustawienia stronników przed walką (gdy inna kolejność wyraźnie poprawia szanse).",
@@ -149,6 +151,15 @@ namespace TrenerUstawki
             return null;
         }
 
+        // Ustawiane przez okno: czy trwa gra w Ustawke (wtedy nie przerywamy)
+        public static volatile bool TrwaGra;
+
+        // Instalujemy sami, bez klikania: gdy Hearthstone jest wylaczony albo nie trwa zadna gra (np. menu, kolejka)
+        private static bool MoznaInstalowac()
+        {
+            return !HearthstoneDziala() || !TrwaGra;
+        }
+
         public static bool HearthstoneDziala()
         {
             try { return Process.GetProcessesByName("Hearthstone").Length > 0; }
@@ -162,11 +173,11 @@ namespace TrenerUstawki
                 return;
             if (DostepnaWersja > Wersja)
             {
-                if (wymus || !HearthstoneDziala())
+                if (wymus || MoznaInstalowac())
                     Instaluj();
                 return;
             }
-            if (!wymus && (DateTime.Now - _ostatnieSprawdzenie).TotalHours < 1)
+            if (!wymus && (DateTime.Now - _ostatnieSprawdzenie).TotalMinutes < 20)
                 return;
             _ostatnieSprawdzenie = DateTime.Now;
             _trwa = true;
@@ -197,7 +208,7 @@ namespace TrenerUstawki
                 }
                 if (wymus && DostepnaWersja > 0 && DostepnaWersja <= Wersja && PoRecznymSprawdzeniu != null)
                     PoRecznymSprawdzeniu("Masz najnowszą wersję (" + Wersja + ").");
-                if (DostepnaWersja > Wersja && (wymus || !HearthstoneDziala()))
+                if (DostepnaWersja > Wersja && (wymus || MoznaInstalowac()))
                     Instaluj();
             });
             w.IsBackground = true;

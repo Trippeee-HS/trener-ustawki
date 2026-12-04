@@ -197,6 +197,7 @@ namespace TrenerUstawki
                 // W czasie animacji walki pokazujemy stan sprzed walki (bez spoilerow: zycie, koniec gry)
                 _widok = WalkaNaEkranie() && _stanPrzedWalka != null ? _stanPrzedWalka : _stan;
                 Bohaterowie.TrybDuo = _widok.Duo;
+                Aktualizacje.TrwaGra = _stan.WUstawce && !_stan.Zakonczona;
 
                 if ((DateTime.Now - _ostatniaMinuta).TotalSeconds > 60)
                 {
