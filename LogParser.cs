@@ -37,6 +37,8 @@ namespace TrenerUstawki
         public List<Rywal> Rywale = new List<Rywal>();
         // Karty widziane w tej grze: CardID -> (nazwa z logu lub null, plemiona po przecinku)
         public Dictionary<string, KeyValuePair<string, string>> WidzianeKarty = new Dictionary<string, KeyValuePair<string, string>>();
+        public Dictionary<string, int> PoziomyKart = new Dictionary<string, int>();   // CardID -> poziom karczmy karty
+        public List<MigawkaWalki> Bitwy = new List<MigawkaWalki>();   // walki z ostatniej rundy (w duo kilka)
         public HashSet<string> KartyWPuli = new HashSet<string>();     // CardID stronnikow z puli tej gry
         public HashSet<string> MojeKarty = new HashSet<string>();      // CardID (bez _G) na planszy i w rece
         public List<KeyValuePair<int, string>> Karczma = new List<KeyValuePair<int, string>>(); // pozycja, CardID (bez _G) - oferta karczmy
@@ -119,6 +121,7 @@ namespace TrenerUstawki
             _startGry = null;
             _opcjeBohatera = new List<int>();
             _migawka = null;
+            _migawkiRundy = new List<MigawkaWalki>();
             _zbieramOpcje = false;
         }
 
@@ -337,6 +340,14 @@ namespace TrenerUstawki
                 StartGry = _startGry,
                 Tura = (Liczba(Encja(_gameEntityId), "TURN") + 1) / 2
             };
+            int nasz = LokalnyBohater();
+            var bn = Encja(nasz);
+            var bi = Encja(_bohaterWalki);
+            mig.NaszBohater = NazwaKarty(nasz);
+            mig.NaszPoziom = Liczba(bn, "PLAYER_TECH_LEVEL");
+            mig.NaszeZycie = Liczba(bn, "HEALTH") - Liczba(bn, "DAMAGE") + Liczba(bn, "ARMOR");
+            mig.IchPoziom = Liczba(bi, "PLAYER_TECH_LEVEL");
+            mig.IchZycie = Liczba(bi, "HEALTH") - Liczba(bi, "DAMAGE") + Liczba(bi, "ARMOR");
             int idB;
             string nazwa;
             if (_bohaterRywala.TryGetValue(_rywal, out idB) && _nazwy.TryGetValue(idB, out nazwa))
@@ -358,7 +369,8 @@ namespace TrenerUstawki
                     Odrodzenie = Tekst(t, "REBORN") == "1",
                     Jad = Tekst(t, "POISONOUS") == "1" || Tekst(t, "VENOMOUS") == "1",
                     Szal = Tekst(t, "WINDFURY") == "1" || Tekst(t, "MEGA_WINDFURY") == "1",
-                    Agonia = Tekst(t, "DEATHRATTLE") == "1"
+                    Agonia = Tekst(t, "DEATHRATTLE") == "1",
+                    Poziom = Math.Max(1, Liczba(t, "TECH_LEVEL"))
                 };
                 if (st.Zdrowie <= 0)
                     continue;
@@ -368,7 +380,12 @@ namespace TrenerUstawki
                     mig.Ich.Add(st);
             }
             _migawka = mig;
+            if (_migawkiRundy.Count > 0 && _migawkiRundy[0].Tura != mig.Tura)
+                _migawkiRundy.Clear();
+            _migawkiRundy.Add(mig);
         }
+
+        private List<MigawkaWalki> _migawkiRundy = new List<MigawkaWalki>();
 
         private Dictionary<string, string> _nazwyRywali;     // rywal -> nazwa gracza z logu
         private Dictionary<string, int> _bohaterRywala;      // rywal -> id encji bohatera
@@ -681,6 +698,9 @@ namespace TrenerUstawki
                         string nz;
                         _nazwy.TryGetValue(kv.Key, out nz);
                         KeyValuePair<string, string> stara;
+                        int pk = Liczba(t, "TECH_LEVEL");
+                        if (pk > 0)
+                            s.PoziomyKart[karta] = pk;
                         if (!s.WidzianeKarty.TryGetValue(karta, out stara) || (stara.Key == null && nz != null))
                             s.WidzianeKarty[karta] = new KeyValuePair<string, string>(nz,
                                 string.Join(",", PlemionaEncji(t).OrderBy(x => x, StringComparer.Ordinal).ToArray()));
@@ -700,8 +720,8 @@ namespace TrenerUstawki
             s.Karczma = s.Karczma.OrderBy(k => k.Key).ToList();
             // Log zapisuje cala walke od razu, wiec gdy ja czytamy, walka w logu juz sie skonczyla,
             // a na ekranie dopiero trwa (tura parzysta). Pokazujemy migawke ostatniej walki.
-            if (_migawka != null && _migawka.Walka == _walka && s.Walka)
-                s.Bitwa = _migawka;
+            s.Bitwa = _migawka;
+            s.Bitwy = new List<MigawkaWalki>(_migawkiRundy);
             s.Plansza = plansza.OrderByDescending(k => k.Value).ThenBy(k => k.Key, StringComparer.Ordinal).ToList();
             // Plemie uznajemy za obecne w grze, gdy widac co najmniej 3 rozne karty z puli.
             s.PlemionaWGrze = pula.Where(k => k.Value.Count >= 3)

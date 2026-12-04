@@ -11,7 +11,7 @@ namespace TrenerUstawki
 {
     public class StronnikSym
     {
-        public int Atak, Zdrowie, Pozycja;
+        public int Atak, Zdrowie, Pozycja, Poziom = 1;
         public bool Tarcza, Prowokacja, Odrodzenie, Jad, Szal, Agonia;
 
         public StronnikSym Kopia()
@@ -27,6 +27,8 @@ namespace TrenerUstawki
         public string Rywal;
         public string StartGry;
         public int Wynik = -1;      // po walce: 0 wygrana, 1 remis, 2 porazka; -1 nieznany
+        public string NaszBohater;  // kto walczy po naszej stronie (w duo moze to byc partner)
+        public int NaszPoziom, IchPoziom, NaszeZycie, IchZycie;
         public List<StronnikSym> Nasi = new List<StronnikSym>();
         public List<StronnikSym> Ich = new List<StronnikSym>();
 
@@ -38,18 +40,26 @@ namespace TrenerUstawki
 
     public static class Symulator
     {
-        // Zwraca [wygrana, remis, porazka] jako ulamki
+        // Zwraca [wygrana, remis, porazka, eliminacja rywala, nasza eliminacja] jako ulamki
         public static double[] Licz(MigawkaWalki m, int ile)
         {
-            var wynik = new int[3];
+            var wynik = new int[5];
             var los = new Random(m.Walka * 7919 + m.Nasi.Count * 31 + m.Ich.Count);
             for (int i = 0; i < ile; i++)
-                wynik[Bitwa(m.Nasi, m.Ich, los)]++;
-            return new[] { (double)wynik[0] / ile, (double)wynik[1] / ile, (double)wynik[2] / ile };
+            {
+                int obrazenia;
+                int r = Bitwa(m.Nasi, m.Ich, los, out obrazenia);
+                wynik[r]++;
+                // Obrazenia = poziom karczmy zwyciezcy + poziomy ocalalych stronnikow
+                if (r == 0 && m.IchZycie > 0 && obrazenia + m.NaszPoziom >= m.IchZycie) wynik[3]++;
+                if (r == 2 && m.NaszeZycie > 0 && obrazenia + m.IchPoziom >= m.NaszeZycie) wynik[4]++;
+            }
+            return wynik.Select(x => (double)x / ile).ToArray();
         }
 
-        private static int Bitwa(List<StronnikSym> a, List<StronnikSym> b, Random los)
+        private static int Bitwa(List<StronnikSym> a, List<StronnikSym> b, Random los, out int obrazenia)
         {
+            obrazenia = 0;
             var strony = new[]
             {
                 a.OrderBy(x => x.Pozycja).Select(x => x.Kopia()).ToList(),
@@ -99,8 +109,8 @@ namespace TrenerUstawki
                 tura = 1 - tura;
             }
             bool mamy = strony[0].Count > 0, maja = strony[1].Count > 0;
-            if (mamy && !maja) return 0;
-            if (maja && !mamy) return 2;
+            if (mamy && !maja) { obrazenia = strony[0].Sum(x => x.Poziom); return 0; }
+            if (maja && !mamy) { obrazenia = strony[1].Sum(x => x.Poziom); return 2; }
             return 1;
         }
 

@@ -38,7 +38,7 @@ namespace TrenerUstawki
         private const int WS_EX_TOOLWINDOW = 0x80;
         private const int WS_EX_NOACTIVATE = 0x08000000;
 
-        private const double Szer = 90, Wys = 120;
+        private const double Szer = 62, Wys = 83;   // ok. 70% pierwotnej wielkosci
 
         // Pozycja celu (czubek strzalki) wzgledem okna gry:
         // x jako odleglosc od srodka w jednostkach wysokosci okna, y jako ulamek wysokosci.
@@ -71,9 +71,10 @@ namespace TrenerUstawki
                 Data = Geometry.Parse("M 25,0 L 65,0 L 65,70 L 90,70 L 45,120 L 0,70 L 25,70 Z"),
                 Fill = new SolidColorBrush(Color.FromRgb(255, 200, 40)),
                 Stroke = new SolidColorBrush(Color.FromRgb(90, 50, 0)),
-                StrokeThickness = 4,
+                StrokeThickness = 3,
                 Width = Szer,
                 Height = Wys,
+                Stretch = Stretch.Uniform,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 12, ShadowDepth = 0, Opacity = 0.9 }
             };
@@ -96,7 +97,7 @@ namespace TrenerUstawki
             // Delikatne podskakiwanie
             var tr = new TranslateTransform();
             _ksztalt.RenderTransform = tr;
-            var anim = new DoubleAnimation(0, -14, new Duration(TimeSpan.FromMilliseconds(450)))
+            var anim = new DoubleAnimation(0, -10, new Duration(TimeSpan.FromMilliseconds(450)))
             {
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,

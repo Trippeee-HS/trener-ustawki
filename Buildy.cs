@@ -20,11 +20,11 @@ namespace TrenerUstawki
     public static class Karty
     {
         private static readonly object Blokada = new object();
-        private static Dictionary<string, string[]> _karty;   // CardID -> [nazwa, plemiona]
+        private static Dictionary<string, string[]> _karty;   // CardID -> [nazwa, plemiona, poziom]
         private static bool _zmiany;
         private static DateTime _ostatniZapis = DateTime.MinValue;
 
-        private static string Plik { get { return Path.Combine(Pliki.Folder, "karty.txt"); } }
+        private static string Plik { get { return Path.Combine(Pliki.Folder, "karty2.txt"); } }
 
         private static void Wczytaj()
         {
@@ -38,7 +38,7 @@ namespace TrenerUstawki
                     {
                         var c = l.Split('\t');
                         if (c.Length >= 3 && c[0].Length > 0)
-                            _karty[c[0]] = new[] { c[1], c[2] };
+                            _karty[c[0]] = new[] { c[1], c[2], c.Length >= 4 ? c[3] : "" };
                     }
             }
             catch (Exception ex)
@@ -58,16 +58,20 @@ namespace TrenerUstawki
                 {
                     string nazwa = kv.Value.Key ?? "";
                     string plemiona = kv.Value.Value ?? "";
+                    int pz;
+                    string poziom = s.PoziomyKart.TryGetValue(kv.Key, out pz) ? pz.ToString() : "";
                     string[] stare;
                     if (_karty.TryGetValue(kv.Key, out stare))
                     {
-                        bool lepsze = (stare[0].Length == 0 && nazwa.Length > 0) || (stare[1].Length == 0 && plemiona.Length > 0);
+                        bool lepsze = (stare[0].Length == 0 && nazwa.Length > 0) || (stare[1].Length == 0 && plemiona.Length > 0)
+                                      || (stare[2].Length == 0 && poziom.Length > 0);
                         if (!lepsze)
                             continue;
                         if (nazwa.Length == 0) nazwa = stare[0];
                         if (plemiona.Length == 0) plemiona = stare[1];
+                        if (poziom.Length == 0) poziom = stare[2];
                     }
-                    _karty[kv.Key] = new[] { nazwa.Replace("\t", " "), plemiona };
+                    _karty[kv.Key] = new[] { nazwa.Replace("\t", " "), plemiona, poziom };
                     _zmiany = true;
                 }
                 if (_zmiany && (DateTime.Now - _ostatniZapis).TotalSeconds > 30)
@@ -84,7 +88,7 @@ namespace TrenerUstawki
                 try
                 {
                     Directory.CreateDirectory(Pliki.Folder);
-                    File.WriteAllLines(Plik, _karty.Select(k => k.Key + "\t" + k.Value[0] + "\t" + k.Value[1]).ToArray(), new UTF8Encoding(true));
+                    File.WriteAllLines(Plik, _karty.Select(k => k.Key + "\t" + k.Value[0] + "\t" + k.Value[1] + "\t" + k.Value[2]).ToArray(), new UTF8Encoding(true));
                     _zmiany = false;
                     _ostatniZapis = DateTime.Now;
                 }
@@ -103,6 +107,18 @@ namespace TrenerUstawki
                 Wczytaj();
                 string[] k;
                 return _karty.TryGetValue(karta, out k) && k[0].Length > 0 ? k[0] : null;
+            }
+        }
+
+        // Poziom karczmy karty (0 = nie wiemy)
+        public static int Poziom(string karta)
+        {
+            lock (Blokada)
+            {
+                Wczytaj();
+                string[] k;
+                int p;
+                return _karty.TryGetValue(karta, out k) && int.TryParse(k[2], out p) ? p : 0;
             }
         }
 

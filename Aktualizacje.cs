@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 10;
+        public const int Wersja = 11;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,12 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "11",
+                "Okienko Walka działa: pokazuje szanse od razu na początku walki (w duo każdą walkę osobno).",
+                "Nowe małe okienko Eliminacja: szansa na wyeliminowanie rywala i ryzyko Twojej eliminacji.",
+                "Buildy w stylu HDT: kafelki kart z grafiką, poziomem karczmy, „✓ masz” i „W KARCZMIE”.",
+                "Mniejsza strzałka ulepszenia.",
+                "Nauka symulatora wstrzymana – rozpoznawanie wyniku walki z logu okazało się zawodne." },
             new[] { "10",
                 "Naprawione okienko Walka – procenty pokazują się w czasie walki.",
                 "Symulator uczy się na Twoich walkach (także ze starych logów) i poprawia procenty; pokazuje swoją trafność.",
