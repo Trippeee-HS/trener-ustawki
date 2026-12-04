@@ -1,0 +1,172 @@
+﻿// Trener Ustawki - automatyczne aktualizacje z GitHub oraz wlaczenie logow Hearthstone
+// C# 5 (kompilator wbudowany w Windows). Plik zapisany w UTF-8.
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+
+namespace TrenerUstawki
+{
+    public static class Aktualizacje
+    {
+        // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
+        public const int Wersja = 5;
+
+        // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
+        public const string Repo = "Trippeee-HS/trener-ustawki";
+
+        public static volatile int DostepnaWersja;
+        public static volatile string Stan;          // tekst do pokazania w menu
+        private static volatile bool _trwa;
+        private static DateTime _ostatnieSprawdzenie = DateTime.MinValue;
+        private static List<string> _plikiDoPobrania;
+
+        public static bool Wlaczone { get { return !string.IsNullOrEmpty(Repo); } }
+
+        private static string FolderAktualizacji
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TrenerUstawki", "aktualizacja"); }
+        }
+
+        private static string Adres(string plik)
+        {
+            return "https://raw.githubusercontent.com/" + Repo + "/main/" + plik + "?t=" + DateTime.UtcNow.Ticks;
+        }
+
+        public static bool HearthstoneDziala()
+        {
+            try { return Process.GetProcessesByName("Hearthstone").Length > 0; }
+            catch (Exception) { return false; }
+        }
+
+        // Wolane regularnie z okna. Sprawdza co 6 godzin; instaluje tylko, gdy Hearthstone jest wylaczony.
+        public static void Sprawdz(bool wymus)
+        {
+            if (!Wlaczone || _trwa)
+                return;
+            if (DostepnaWersja > Wersja)
+            {
+                if (wymus || !HearthstoneDziala())
+                    Instaluj();
+                return;
+            }
+            if (!wymus && (DateTime.Now - _ostatnieSprawdzenie).TotalHours < 6)
+                return;
+            _ostatnieSprawdzenie = DateTime.Now;
+            _trwa = true;
+            var w = new Thread(() =>
+            {
+                try
+                {
+                    string tekst = Bohaterowie.Pobierz(Adres("wersja.txt"));
+                    var linie = tekst.Replace("\r", "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+                    int v;
+                    if (linie.Count >= 2 && int.TryParse(linie[0], out v))
+                    {
+                        _plikiDoPobrania = linie.Skip(1).ToList();
+                        DostepnaWersja = v;
+                        Stan = v > Wersja ? "Nowa wersja " + v + " - zainstaluje się po zamknięciu Hearthstone" : null;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Pliki.Loguj("Aktualizacje (sprawdzanie): " + ex.Message);
+                }
+                finally
+                {
+                    _trwa = false;
+                }
+                if (DostepnaWersja > Wersja && (wymus || !HearthstoneDziala()))
+                    Instaluj();
+            });
+            w.IsBackground = true;
+            w.Start();
+        }
+
+        private static void Instaluj()
+        {
+            if (_trwa || _plikiDoPobrania == null)
+                return;
+            _trwa = true;
+            try
+            {
+                string folder = FolderAktualizacji;
+                if (Directory.Exists(folder))
+                    Directory.Delete(folder, true);
+                Directory.CreateDirectory(folder);
+
+                foreach (var plik in _plikiDoPobrania)
+                {
+                    // Tylko proste nazwy plikow z repozytorium
+                    if (plik.Contains("..") || plik.Contains("/") || plik.Contains("\\") || plik.Contains(":"))
+                        continue;
+                    string tresc = Bohaterowie.Pobierz(Adres(plik));
+                    if (tresc.Length == 0)
+                        throw new Exception("pusty plik " + plik);
+                    // Pliki .bat musza miec konce linii Windows
+                    if (plik.EndsWith(".bat", StringComparison.OrdinalIgnoreCase))
+                        tresc = tresc.Replace("\r\n", "\n").Replace("\n", "\r\n");
+                    File.WriteAllText(Path.Combine(folder, plik), tresc, new UTF8Encoding(!plik.EndsWith(".bat", StringComparison.OrdinalIgnoreCase)));
+                }
+                string bat = Path.Combine(folder, "zbuduj.bat");
+                if (!File.Exists(bat))
+                    throw new Exception("brak zbuduj.bat w aktualizacji");
+
+                Pliki.Loguj("Aktualizacja do wersji " + DostepnaWersja + " - budowanie");
+                Stan = "Instaluję wersję " + DostepnaWersja + "...";
+                // zbuduj.bat w trybie cichym zamknie Trenera, zbuduje nowa wersje i ja uruchomi
+                Process.Start(new ProcessStartInfo("cmd.exe", "/c \"\"" + bat + "\" cicho\"")
+                {
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                    WorkingDirectory = folder
+                });
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("Aktualizacje (instalacja): " + ex.Message);
+                Stan = "Aktualizacja nie powiodła się (szczegóły w log.txt)";
+                _trwa = false;
+            }
+        }
+    }
+
+    public static class LogiHearthstone
+    {
+        // Trener czyta Power.log. Bez HDT Hearthstone moze go nie zapisywac - wtedy wlaczamy go w log.config.
+        // Zwraca true, gdy plik zostal zmieniony (trzeba ponownie uruchomic Hearthstone).
+        public static bool Wlacz()
+        {
+            try
+            {
+                string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Blizzard", "Hearthstone");
+                string plik = Path.Combine(folder, "log.config");
+                string tresc = File.Exists(plik) ? File.ReadAllText(plik) : "";
+                if (tresc.IndexOf("[Power]", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return false;
+                Directory.CreateDirectory(folder);
+                var sb = new StringBuilder(tresc);
+                if (sb.Length > 0 && !tresc.EndsWith("\n"))
+                    sb.AppendLine();
+                sb.AppendLine("[Power]");
+                sb.AppendLine("LogLevel=1");
+                sb.AppendLine("FilePrinting=true");
+                sb.AppendLine("ConsolePrinting=false");
+                sb.AppendLine("ScreenPrinting=false");
+                sb.AppendLine("Verbose=true");
+                File.WriteAllText(plik, sb.ToString());
+                Pliki.Loguj("Wlaczono Power.log w " + plik);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("log.config: " + ex.Message);
+                return false;
+            }
+        }
+    }
+}

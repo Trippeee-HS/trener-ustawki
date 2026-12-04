@@ -1,0 +1,10 @@
+5
+Program.cs
+LogParser.cs
+Okno.cs
+Statystyki.cs
+Bohaterowie.cs
+Strzalka.cs
+Aktualizacje.cs
+zbuduj.bat
+notatki.txt

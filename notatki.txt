@@ -1,0 +1,92 @@
+﻿# ============================================================
+#  TRENER USTAWKI - Twoje notatki
+#  Trener czyta ten plik na biezaco: zapisz zmiany w Notatniku,
+#  a w grze zobaczysz je po chwili, bez restartu programu.
+#  Notatnik otworzysz tez prawym klikiem na okienku Trenera.
+#
+#  Zasady:
+#   - linie zaczynajace sie od # to komentarze (nie sa pokazywane)
+#   - [NAZWA] zaczyna sekcje
+#   - pokazywane sa tylko sekcje plemion, ktore sa w danej grze
+#   - sekcja [ZAWSZE] jest pokazywana w kazdej grze
+#   - notatke o bohaterze dodasz sekcja z jego nazwa, dokladnie taka,
+#     jaka Trener pokazuje w grze w linii "Bohater: ...", np.:
+#       [Akazamzarak Wspaniały]
+#       Szybko na poziom 3, szukaj sekretow.
+#
+#  Ponizsze wpisy to ogolny punkt startowy. Po kazdym patchu
+#  zastap je tym, co aktualnie dziala (np. z darmowych dni Tier7).
+#  Krotko: 1-2 linie na plemie, bo to sie wyswietla na ekranie gry.
+# ============================================================
+
+[USTAWIENIA]
+# Okienko przesuwasz myszka (przeciagnij). Prawy klik: wiekszy/mniejszy/zamknij.
+# Wielkosc okienka (1 = normalnie, 0.8 = mniejsze, 1.2 = wieksze)
+skala = 1.0
+# 1 = okienko widoczne zawsze; 0 = tylko gdy Hearthstone jest na wierzchu
+zawsze_widoczny = 0
+# Folder logow Hearthstone - zwykle wykrywany sam. Jesli nie, usun # i wpisz:
+# folder_logow = Z:\HearthStone\Hearthstone\Logs
+# Ponizej ilu punktow zycia Trener ostrzega, zeby nie podnosic poziomu
+malo_zycia = 10
+# Od ilu punktow zycia Trener podpowiada, ze mozna przyspieszyc
+duzo_zycia = 30
+# Ile zlota kosztuje stronnik w karczmie
+koszt_stronnika = 3
+# 1 = strzalka nad przyciskiem ulepszenia, gdy warto podniesc poziom; 0 = bez strzalki
+strzalka = 1
+
+[ZAWSZE]
+Do poziomu 3 kupuj najsilniejsze stronniki, nie wybieraj kompozycji na sile.
+Wybieraj kompozycje na poziomie 4-5: kluczowy stronnik skalujacy albo para do potrojenia.
+Sprawdz plansze rywali w HDT - nie zbieraj plemienia, ktore zbiera 2-3 innych graczy.
+
+# --- Plemiona (nazwy w nawiasach musza zostac po angielsku) ---
+
+[BEAST]
+# Bestie
+# (usun # na poczatku linii i wpisz swoja notatke)
+
+[DEMON]
+# Demony
+# (usun # na poczatku linii i wpisz swoja notatke)
+
+[DRAGON]
+# Smoki
+# (usun # na poczatku linii i wpisz swoja notatke)
+
+[ELEMENTAL]
+# Zywiolaki
+# (usun # na poczatku linii i wpisz swoja notatke)
+
+[MECH]
+# Mechy
+# (usun # na poczatku linii i wpisz swoja notatke)
+
+[MURLOC]
+# Murloki
+# (usun # na poczatku linii i wpisz swoja notatke)
+
+[NAGA]
+# Nagi
+# (usun # na poczatku linii i wpisz swoja notatke)
+
+[PIRATE]
+# Piraci
+# (usun # na poczatku linii i wpisz swoja notatke)
+
+[QUILBOAR]
+# Kolczaki
+# (usun # na poczatku linii i wpisz swoja notatke)
+
+[UNDEAD]
+# Nieumarli
+# (usun # na poczatku linii i wpisz swoja notatke)
+
+[ABERRATION]
+# Aberracje
+# (usun # na poczatku linii i wpisz swoja notatke)
+
+# --- Bohaterowie (przyklad - usun # i dopisz wlasnych) ---
+# [Płetwin Specjalista]
+# Tu notatka o tym bohaterze.

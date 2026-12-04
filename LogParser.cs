@@ -1,0 +1,632 @@
+﻿// Trener Ustawki - parser logu Hearthstone (Power.log)
+// Czyta tylko linie "GameState." i odtwarza stan gry w trybie Ustawka.
+// C# 5 (kompilator wbudowany w Windows).
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace TrenerUstawki
+{
+    public class Rywal
+    {
+        public string Nazwa;
+        public string GlownePlemie;   // null = mieszana plansza
+        public int Ile;
+    }
+
+    // Obraz stanu przekazywany do okna (nie zmienia sie po utworzeniu)
+    public class StanGry
+    {
+        public bool WUstawce;
+        public bool Zakonczona;
+        public bool Walka;
+        public int Tura;
+        public int Poziom;
+        public int Zycie;
+        public bool ZnamZycie;
+        public int Zloto = -1;
+        public int KosztUlepszenia = -1;
+        public int Miejsce;
+        public string Bohater;
+        public string StartGry;
+        public List<KeyValuePair<string, int>> Plansza = new List<KeyValuePair<string, int>>();
+        public List<string> PlemionaWGrze = new List<string>();
+        public List<KeyValuePair<string, int>> Pary = new List<KeyValuePair<string, int>>();
+        public List<Rywal> Rywale = new List<Rywal>();
+        public Dictionary<int, int> TuraPoziomu = new Dictionary<int, int>();
+        public List<KeyValuePair<string, string>> OpcjeBohatera = new List<KeyValuePair<string, string>>(); // nazwa, CardID
+
+        public string GlownePlemie
+        {
+            get { return Plansza.Count > 0 && Plansza[0].Value >= 2 ? Plansza[0].Key : null; }
+        }
+    }
+
+    public class LogParser
+    {
+        private static readonly Regex ReIdWNawiasie = new Regex(@"\bid=(\d+)\b", RegexOptions.Compiled);
+        private static readonly Regex ReNazwaWNawiasie = new Regex(@"entityName=(.*?) id=\d+", RegexOptions.Compiled);
+        private static readonly Regex ReTag = new Regex(@"^tag=(\S+) value=(\S*)", RegexOptions.Compiled);
+        private static readonly Regex ReGameEntity = new Regex(@"^GameEntity EntityID=(\d+)", RegexOptions.Compiled);
+        private static readonly Regex RePlayer = new Regex(@"^Player EntityID=(\d+) PlayerID=(\d+)", RegexOptions.Compiled);
+        private static readonly Regex ReFull = new Regex(@"^FULL_ENTITY - Creating ID=(\d+) CardID=(\S*)", RegexOptions.Compiled);
+        private static readonly Regex ReUpdate = new Regex(@"^(?:FULL_ENTITY|SHOW_ENTITY|CHANGE_ENTITY) - Updating (?:Entity=)?(.*?) CardID=(\S*)", RegexOptions.Compiled);
+        private static readonly Regex ReTagChange = new Regex(@"^TAG_CHANGE Entity=(.*) tag=(\S+) value=(\S*)", RegexOptions.Compiled);
+        private static readonly Regex RePlayerName = new Regex(@"^PlayerID=(\d+), PlayerName=(.*)$", RegexOptions.Compiled);
+        private static readonly Regex ReKartaWNawiasie = new Regex(@"\bcardId=(\S+)", RegexOptions.Compiled);
+        private static readonly Regex ReChoice = new Regex(@"Player=(.*?) TaskList=.*ChoiceType=MULLIGAN", RegexOptions.Compiled);
+
+        public const string ZnacznikNowejGry = "GameState.DebugPrintPower() - CREATE_GAME";
+
+        private Dictionary<int, Dictionary<string, string>> _encje;
+        private Dictionary<int, string> _karty;              // id encji -> CardID
+        private Dictionary<int, string> _nazwy;              // id encji -> nazwa z logu
+        private Dictionary<int, string> _nazwyGraczy;        // PlayerID -> nazwa
+        private Dictionary<int, int> _encjeGraczy;           // PlayerID -> EntityID
+        private Dictionary<int, int> _pierwszyBohater;       // EntityID gracza -> pierwszy HERO_ENTITY
+        private Dictionary<int, int> _encjaWalka;            // id encji -> numer walki
+        private Dictionary<string, int> _ostatniaWalka;      // rywal -> numer ostatniej walki
+        private Dictionary<int, int> _turaPoziomu;           // poziom -> tura, w ktorej go osiagnieto
+        private int _gameEntityId;
+        private string _lokalny;
+        private bool _ustawka;
+        private bool _jestGra;
+        private int _biezaca;
+        private int _walka;
+        private string _rywal;                               // rywal w trwajacej walce
+        private string _startGry;
+        private List<int> _opcjeBohatera;
+        private bool _zbieramOpcje;
+
+        // Wywolywane z obrazem poprzedniej gry, zanim zacznie sie nastepna (uzywane przy imporcie historii)
+        public Action<StanGry> PrzedNowaGra;
+
+        public LogParser()
+        {
+            Reset();
+        }
+
+        public void Reset()
+        {
+            _encje = new Dictionary<int, Dictionary<string, string>>();
+            _karty = new Dictionary<int, string>();
+            _nazwy = new Dictionary<int, string>();
+            _nazwyGraczy = new Dictionary<int, string>();
+            _encjeGraczy = new Dictionary<int, int>();
+            _pierwszyBohater = new Dictionary<int, int>();
+            _encjaWalka = new Dictionary<int, int>();
+            _ostatniaWalka = new Dictionary<string, int>();
+            _turaPoziomu = new Dictionary<int, int>();
+            _nazwyRywali = new Dictionary<string, string>();
+            _bohaterRywala = new Dictionary<string, int>();
+            _gameEntityId = 1;
+            _lokalny = null;
+            _ustawka = false;
+            _jestGra = false;
+            _biezaca = -1;
+            _walka = 0;
+            _rywal = null;
+            _startGry = null;
+            _opcjeBohatera = new List<int>();
+            _zbieramOpcje = false;
+        }
+
+        public void Linia(string linia)
+        {
+            int g = linia.IndexOf("GameState.", StringComparison.Ordinal);
+            if (g < 0)
+                return;
+            int sep = linia.IndexOf(" - ", g, StringComparison.Ordinal);
+            if (sep < 0)
+                return;
+            string funkcja = linia.Substring(g, sep - g);
+            string tresc = linia.Substring(sep + 3).Trim();
+
+            if (funkcja == "GameState.DebugPrintPower()")
+            {
+                if (tresc == "CREATE_GAME")
+                {
+                    if (_jestGra && PrzedNowaGra != null)
+                        PrzedNowaGra(Stan());
+                    Reset();
+                    _jestGra = true;
+                    // Znacznik czasu z poczatku linii, np. "D 16:22:19.6816890"
+                    _startGry = linia.Length > 2 ? linia.Substring(0, g).Trim() : "";
+                    return;
+                }
+                Power(tresc);
+            }
+            else if (!_jestGra)
+                return;
+            else if (funkcja == "GameState.DebugPrintGame()")
+                Gra(tresc);
+            else if (funkcja == "GameState.DebugPrintEntityChoices()")
+                Wybor(tresc);
+            if (funkcja != "GameState.DebugPrintEntityChoices()")
+                _zbieramOpcje = false;
+        }
+
+        // Wybor bohatera: naglowek z ChoiceType=MULLIGAN, potem linie "Entities[i]=[... id=N ...]"
+        private void Wybor(string tresc)
+        {
+            var m = ReChoice.Match(tresc);
+            if (m.Success)
+            {
+                if (_lokalny == null)
+                    _lokalny = m.Groups[1].Value;
+                _zbieramOpcje = m.Groups[1].Value == _lokalny;
+                if (_zbieramOpcje)
+                    _opcjeBohatera.Clear();
+                return;
+            }
+            if (tresc.StartsWith("id=", StringComparison.Ordinal))
+            {
+                _zbieramOpcje = false;   // inny wybor (np. odkrycie)
+                return;
+            }
+            if (_zbieramOpcje && tresc.StartsWith("Entities[", StringComparison.Ordinal))
+            {
+                int i = tresc.IndexOf("=[", StringComparison.Ordinal);
+                if (i > 0)
+                {
+                    string odw = tresc.Substring(i + 1);
+                    int id = Rozwiaz(odw);
+                    var mk = ReKartaWNawiasie.Match(odw);
+                    if (id >= 0 && mk.Success && !_karty.ContainsKey(id))
+                        _karty[id] = mk.Groups[1].Value;
+                    if (id >= 0 && !_opcjeBohatera.Contains(id))
+                        _opcjeBohatera.Add(id);
+                }
+            }
+        }
+
+        private void Gra(string tresc)
+        {
+            if (tresc.StartsWith("GameType=", StringComparison.Ordinal))
+            {
+                _ustawka = tresc.Contains("GT_BATTLEGROUNDS");
+                return;
+            }
+            var m = RePlayerName.Match(tresc);
+            if (m.Success)
+                _nazwyGraczy[int.Parse(m.Groups[1].Value)] = m.Groups[2].Value.Trim();
+        }
+
+        private void Power(string tresc)
+        {
+            if (!_jestGra)
+                return;
+
+            if (tresc.StartsWith("tag=", StringComparison.Ordinal))
+            {
+                if (_biezaca < 0)
+                    return;
+                var mt = ReTag.Match(tresc);
+                if (mt.Success)
+                    UstawTag(_biezaca, mt.Groups[1].Value, mt.Groups[2].Value);
+                return;
+            }
+
+            _biezaca = -1;
+            Match m;
+
+            m = ReTagChange.Match(tresc);
+            if (m.Success)
+            {
+                string odw = m.Groups[1].Value;
+                int id = Rozwiaz(odw);
+                if (id < 0)
+                    return;
+                string tag = m.Groups[2].Value;
+                UstawTag(id, tag, m.Groups[3].Value);
+                if (tag == "HERO_ENTITY")
+                    ZmianaBohatera(id, m.Groups[3].Value, odw.Trim());
+                return;
+            }
+
+            m = ReFull.Match(tresc);
+            if (m.Success)
+            {
+                _biezaca = int.Parse(m.Groups[1].Value);
+                _karty[_biezaca] = m.Groups[2].Value;
+                if (_rywal != null)
+                    _encjaWalka[_biezaca] = _walka;
+                return;
+            }
+
+            m = ReUpdate.Match(tresc);
+            if (m.Success)
+            {
+                _biezaca = Rozwiaz(m.Groups[1].Value);
+                if (_biezaca >= 0 && m.Groups[2].Value.Length > 0)
+                    _karty[_biezaca] = m.Groups[2].Value;
+                return;
+            }
+
+            m = RePlayer.Match(tresc);
+            if (m.Success)
+            {
+                _biezaca = int.Parse(m.Groups[1].Value);
+                _encjeGraczy[int.Parse(m.Groups[2].Value)] = _biezaca;
+                return;
+            }
+
+            m = ReGameEntity.Match(tresc);
+            if (m.Success)
+            {
+                _gameEntityId = int.Parse(m.Groups[1].Value);
+                _biezaca = _gameEntityId;
+            }
+        }
+
+        // Druga encja gracza (karczmarz) dostaje na czas walki bohatera rywala.
+        // Gdy wraca do pierwszego bohatera, walka sie skonczyla.
+        private void ZmianaBohatera(int encjaGracza, string wartosc, string odwolanie)
+        {
+            int pid = LokalnyPlayerId();
+            int lokalnaEncja;
+            if (pid < 0 || !_encjeGraczy.TryGetValue(pid, out lokalnaEncja) || encjaGracza == lokalnaEncja)
+                return;
+            if (!_encjeGraczy.ContainsValue(encjaGracza))
+                return;
+            int bohater;
+            if (!int.TryParse(wartosc, out bohater))
+                return;
+            int pierwszy;
+            if (_pierwszyBohater.TryGetValue(encjaGracza, out pierwszy) && bohater == pierwszy)
+            {
+                _rywal = null;
+                return;
+            }
+            _walka++;
+            string karta;
+            _rywal = _karty.TryGetValue(bohater, out karta) && !string.IsNullOrEmpty(karta) ? karta : odwolanie;
+            _ostatniaWalka[_rywal] = _walka;
+            if (!_nazwyRywali.ContainsKey(_rywal))
+                _nazwyRywali[_rywal] = odwolanie;
+            _bohaterRywala[_rywal] = bohater;
+        }
+
+        private Dictionary<string, string> _nazwyRywali;     // rywal -> nazwa gracza z logu
+        private Dictionary<string, int> _bohaterRywala;      // rywal -> id encji bohatera
+
+        private void UstawTag(int id, string tag, string wartosc)
+        {
+            Dictionary<string, string> tagi;
+            if (!_encje.TryGetValue(id, out tagi))
+            {
+                tagi = new Dictionary<string, string>();
+                _encje[id] = tagi;
+            }
+            tagi[tag] = wartosc;
+
+            if (tag == "HERO_ENTITY" && _encjeGraczy.ContainsValue(id) && !_pierwszyBohater.ContainsKey(id))
+            {
+                int h;
+                if (int.TryParse(wartosc, out h))
+                    _pierwszyBohater[id] = h;
+            }
+            else if (tag == "PLAYER_TECH_LEVEL" && id == LokalnyBohater())
+            {
+                int p;
+                if (int.TryParse(wartosc, out p) && p > 0 && !_turaPoziomu.ContainsKey(p))
+                    _turaPoziomu[p] = Math.Max(1, (Liczba(Encja(_gameEntityId), "TURN") + 1) / 2);
+            }
+        }
+
+        private int Rozwiaz(string odw)
+        {
+            odw = odw.Trim();
+            if (odw.StartsWith("[", StringComparison.Ordinal))
+            {
+                var m = ReIdWNawiasie.Match(odw);
+                if (m.Success)
+                {
+                    int id = int.Parse(m.Groups[1].Value);
+                    var mn = ReNazwaWNawiasie.Match(odw);
+                    if (mn.Success && mn.Groups[1].Value.Length > 0)
+                        _nazwy[id] = mn.Groups[1].Value;
+                    return id;
+                }
+            }
+            int n;
+            if (int.TryParse(odw, out n))
+                return n;
+            if (odw == "GameEntity")
+                return _gameEntityId;
+
+            int lokalnyPid = LokalnyPlayerId();
+            if (_lokalny != null && odw == _lokalny)
+            {
+                int e;
+                if (lokalnyPid >= 0 && _encjeGraczy.TryGetValue(lokalnyPid, out e))
+                    return e;
+                return -1;
+            }
+            foreach (var kv in _encjeGraczy)
+            {
+                if (kv.Key != lokalnyPid)
+                    return kv.Value;
+            }
+            return -1;
+        }
+
+        private int LokalnyPlayerId()
+        {
+            if (_lokalny == null)
+                return -1;
+            foreach (var kv in _nazwyGraczy)
+            {
+                if (kv.Value == _lokalny)
+                    return kv.Key;
+            }
+            return -1;
+        }
+
+        private int LokalnyBohater()
+        {
+            int pid = LokalnyPlayerId();
+            int e;
+            if (pid < 0 || !_encjeGraczy.TryGetValue(pid, out e))
+                return -1;
+            return Liczba(Encja(e), "HERO_ENTITY");
+        }
+
+        private static int Liczba(Dictionary<string, string> tagi, string tag)
+        {
+            string s;
+            int n;
+            if (tagi != null && tagi.TryGetValue(tag, out s) && int.TryParse(s, out n))
+                return n;
+            return 0;
+        }
+
+        private static string Tekst(Dictionary<string, string> tagi, string tag)
+        {
+            string s;
+            if (tagi != null && tagi.TryGetValue(tag, out s))
+                return s;
+            return null;
+        }
+
+        private Dictionary<string, string> Encja(int id)
+        {
+            Dictionary<string, string> t;
+            if (_encje.TryGetValue(id, out t))
+                return t;
+            return null;
+        }
+
+        // Ujednolica nazwy plemion z logu (np. MECHANICAL/MECH, ELEMENTALS/ELEMENTAL)
+        public static string Plemie(string surowe)
+        {
+            if (string.IsNullOrEmpty(surowe))
+                return null;
+            string s = surowe.ToUpperInvariant();
+            if (s == "ALL" || s == "INVALID" || s == "BLANK" || s == "NONE")
+                return null;
+            if (s.StartsWith("MECH")) return "MECH";
+            if (s.StartsWith("ELEMENTAL")) return "ELEMENTAL";
+            if (s.StartsWith("BEAST")) return "BEAST";
+            if (s.StartsWith("DEMON")) return "DEMON";
+            if (s.StartsWith("DRAGON")) return "DRAGON";
+            if (s.StartsWith("MURLOC")) return "MURLOC";
+            if (s.StartsWith("NAGA")) return "NAGA";
+            if (s.StartsWith("PIRATE")) return "PIRATE";
+            if (s.StartsWith("QUILBOAR")) return "QUILBOAR";
+            if (s.StartsWith("UNDEAD")) return "UNDEAD";
+            if (s.StartsWith("ABERRATION")) return "ABERRATION";
+            return s;
+        }
+
+        private static HashSet<string> PlemionaEncji(Dictionary<string, string> tagi)
+        {
+            var wynik = new HashSet<string>();
+            foreach (var kv in tagi)
+            {
+                if (kv.Key.StartsWith("BACON_SUBSET_", StringComparison.Ordinal) && kv.Value == "1")
+                {
+                    string p = Plemie(kv.Key.Substring(13));
+                    if (p != null) wynik.Add(p);
+                }
+            }
+            string rasa = Plemie(Tekst(tagi, "CARDRACE"));
+            if (rasa != null)
+                wynik.Add(rasa);
+            return wynik;
+        }
+
+        private static void Dodaj(Dictionary<string, int> d, string k)
+        {
+            int n;
+            d.TryGetValue(k, out n);
+            d[k] = n + 1;
+        }
+
+        private string NazwaKarty(int id)
+        {
+            string n;
+            if (_nazwy.TryGetValue(id, out n))
+                return n;
+            string k;
+            return _karty.TryGetValue(id, out k) ? k : "?";
+        }
+
+        public StanGry Stan()
+        {
+            var s = new StanGry();
+            if (!_jestGra || !_ustawka)
+                return s;
+            s.WUstawce = true;
+            s.StartGry = _startGry;
+            var gra = Encja(_gameEntityId);
+            s.Zakonczona = Tekst(gra, "STATE") == "COMPLETE";
+            int turn = Liczba(gra, "TURN");
+            s.Tura = (turn + 1) / 2;
+            s.Walka = turn > 0 && turn % 2 == 0;
+
+            int pid = LokalnyPlayerId();
+
+            // Opcje bohatera: bohaterowie w rece gracza (dziala tez po "Zamien"),
+            // a gdy ich nie widac - encje z wyboru MULLIGAN.
+            var wRece = new List<KeyValuePair<int, int>>(); // id, pozycja
+            if (s.Tura <= 0 && pid >= 0)
+            {
+                foreach (var kv in _encje)
+                {
+                    if (Tekst(kv.Value, "CARDTYPE") == "HERO" && Tekst(kv.Value, "ZONE") == "HAND"
+                        && Liczba(kv.Value, "CONTROLLER") == pid)
+                        wRece.Add(new KeyValuePair<int, int>(kv.Key, Liczba(kv.Value, "ZONE_POSITION")));
+                }
+            }
+            var idOpcji = wRece.Count > 0
+                ? wRece.OrderBy(x => x.Value).Select(x => x.Key).ToList()
+                : _opcjeBohatera;
+            foreach (var id in idOpcji)
+            {
+                string k;
+                if (_karty.TryGetValue(id, out k) && !string.IsNullOrEmpty(k))
+                    s.OpcjeBohatera.Add(new KeyValuePair<string, string>(NazwaKarty(id), k));
+            }
+
+            int encjaGracza;
+            if (pid < 0 || !_encjeGraczy.TryGetValue(pid, out encjaGracza))
+                return s;
+
+            var gracz = Encja(encjaGracza);
+            int idBohatera = Liczba(gracz, "HERO_ENTITY");
+            var bohater = Encja(idBohatera);
+            if (bohater != null)
+            {
+                s.Poziom = Liczba(bohater, "PLAYER_TECH_LEVEL");
+                s.Zycie = Liczba(bohater, "HEALTH") - Liczba(bohater, "DAMAGE") + Liczba(bohater, "ARMOR");
+                s.ZnamZycie = Liczba(bohater, "HEALTH") > 0;
+                s.Miejsce = Liczba(bohater, "PLAYER_LEADERBOARD_PLACE");
+                s.Bohater = NazwaKarty(idBohatera);
+            }
+            if (gracz != null)
+                s.Zloto = Liczba(gracz, "RESOURCES") + Liczba(gracz, "TEMP_RESOURCES") - Liczba(gracz, "RESOURCES_USED");
+            s.TuraPoziomu = new Dictionary<int, int>(_turaPoziomu);
+
+            var plansza = new Dictionary<string, int>();
+            var pula = new Dictionary<string, HashSet<string>>();
+            var kopie = new Dictionary<string, int>();          // CardID -> ile (plansza + reka)
+            var nazwaKopii = new Dictionary<string, string>();
+            // rywal -> stronnicy z ostatniej walki (id encji, plemiona)
+            var rywale = new Dictionary<string, List<KeyValuePair<int, HashSet<string>>>>();
+            int najnowszyPrzycisk = -1;
+
+            foreach (var kv in _encje)
+            {
+                var t = kv.Value;
+                string karta;
+                _karty.TryGetValue(kv.Key, out karta);
+                string strefa = Tekst(t, "ZONE");
+                int kontroler = Liczba(t, "CONTROLLER");
+
+                // Przycisk ulepszenia karczmy: TB_BaconShopTechUpNN_Button w strefie PLAY
+                if (karta != null && karta.StartsWith("TB_BaconShopTechUp", StringComparison.Ordinal)
+                    && strefa == "PLAY" && kontroler == pid && kv.Key > najnowszyPrzycisk)
+                {
+                    najnowszyPrzycisk = kv.Key;
+                    s.KosztUlepszenia = Liczba(t, "COST");
+                }
+
+                bool stronnik = Tekst(t, "CARDTYPE") == "MINION";
+                bool zPuli = Tekst(t, "IS_BACON_POOL_MINION") == "1";
+                bool moj = stronnik && kontroler == pid;
+                bool naPlanszy = moj && strefa == "PLAY";
+                bool wRece = moj && strefa == "HAND";
+
+                int walka;
+                string rywal = null;
+                if (stronnik && zPuli && kontroler != pid && _encjaWalka.TryGetValue(kv.Key, out walka))
+                {
+                    foreach (var r in _ostatniaWalka)
+                        if (r.Value == walka) { rywal = r.Key; break; }
+                }
+
+                if (!zPuli && !naPlanszy && rywal == null && !wRece)
+                    continue;
+
+                var plemiona = PlemionaEncji(t);
+                foreach (var p in plemiona)
+                {
+                    if (naPlanszy)
+                        Dodaj(plansza, p);
+                    if (zPuli && !string.IsNullOrEmpty(karta))
+                    {
+                        HashSet<string> zb;
+                        if (!pula.TryGetValue(p, out zb))
+                        {
+                            zb = new HashSet<string>();
+                            pula[p] = zb;
+                        }
+                        zb.Add(karta);
+                    }
+                }
+                if (rywal != null)
+                {
+                    List<KeyValuePair<int, HashSet<string>>> lista;
+                    if (!rywale.TryGetValue(rywal, out lista))
+                    {
+                        lista = new List<KeyValuePair<int, HashSet<string>>>();
+                        rywale[rywal] = lista;
+                    }
+                    lista.Add(new KeyValuePair<int, HashSet<string>>(kv.Key, plemiona));
+                }
+
+                // Kandydaci do potrojenia: zwykle (nie zlote) kopie tej samej karty
+                if ((naPlanszy || wRece) && !string.IsNullOrEmpty(karta)
+                    && !karta.EndsWith("_G", StringComparison.Ordinal) && Tekst(t, "PREMIUM") != "1")
+                {
+                    Dodaj(kopie, karta);
+                    if (!nazwaKopii.ContainsKey(karta) || _nazwy.ContainsKey(kv.Key))
+                        nazwaKopii[karta] = NazwaKarty(kv.Key);
+                }
+            }
+
+            s.Plansza = plansza.OrderByDescending(k => k.Value).ThenBy(k => k.Key, StringComparer.Ordinal).ToList();
+            // Plemie uznajemy za obecne w grze, gdy widac co najmniej 3 rozne karty z puli.
+            s.PlemionaWGrze = pula.Where(k => k.Value.Count >= 3)
+                                  .OrderByDescending(k => k.Value.Count)
+                                  .ThenBy(k => k.Key, StringComparer.Ordinal)
+                                  .Take(5)
+                                  .Select(k => k.Key)
+                                  .ToList();
+            s.Pary = kopie.Where(k => k.Value == 2)
+                          .Select(k => new KeyValuePair<string, int>(nazwaKopii[k.Key], k.Value))
+                          .OrderBy(k => k.Key, StringComparer.Ordinal)
+                          .ToList();
+
+            foreach (var r in rywale)
+            {
+                // Plansza rywala to pierwsze 7 stronnikow utworzonych na poczatku walki;
+                // pozniejsze to przywolania w trakcie walki.
+                var licz = new Dictionary<string, int>();
+                foreach (var st in r.Value.OrderBy(x => x.Key).Take(7))
+                    foreach (var p in st.Value)
+                        Dodaj(licz, p);
+                if (licz.Count == 0)
+                    continue;
+                var glowne = licz.OrderByDescending(k => k.Value).ThenBy(k => k.Key, StringComparer.Ordinal).First();
+                string nazwa;
+                int idB;
+                if (_bohaterRywala.TryGetValue(r.Key, out idB) && _nazwy.ContainsKey(idB))
+                    nazwa = _nazwy[idB];
+                else if (!_nazwyRywali.TryGetValue(r.Key, out nazwa))
+                    nazwa = r.Key;
+                s.Rywale.Add(new Rywal
+                {
+                    Nazwa = nazwa,
+                    GlownePlemie = glowne.Value >= 3 ? glowne.Key : null,
+                    Ile = glowne.Value
+                });
+            }
+            s.Rywale = s.Rywale.OrderBy(r => r.Nazwa, StringComparer.Ordinal).ToList();
+            return s;
+        }
+    }
+}

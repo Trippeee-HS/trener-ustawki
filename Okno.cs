@@ -1,0 +1,751 @@
+﻿// Trener Ustawki - okno nad gra
+// C# 5 (kompilator wbudowany w Windows).
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace TrenerUstawki
+{
+    public class OknoTrenera : Window
+    {
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
+
+        private readonly CzytnikLogu _czytnik = new CzytnikLogu();
+        private readonly DispatcherTimer _timer;
+        private readonly StackPanel _tresc;
+        private readonly ScaleTransform _skala = new ScaleTransform(1, 1);
+        private readonly MenuItem _menuAutostart;
+        private Notatki _notatki = new Notatki();
+        private DateTime _notatkiMtime = DateTime.MinValue;
+        private StanGry _stan = new StanGry();
+        private int _wersja = -1;
+        private string _ostatniWidok;
+        private double _dodatkowaSkala;
+        private readonly DateTime _start = DateTime.Now;
+        private DateTime _pokazDo = DateTime.MinValue;
+        private bool _zawszeZMenu;
+        private System.Windows.Forms.NotifyIcon _ikona;
+        private System.Windows.Forms.ToolStripMenuItem _ikonaAutostart;
+        private System.Windows.Forms.ToolStripMenuItem _ikonaZawsze;
+        private System.Windows.Forms.ToolStripMenuItem _ikonaAktualizacja;
+        private readonly bool _autostart;
+
+        private static readonly Brush Zloty = new SolidColorBrush(Color.FromRgb(232, 192, 74));
+        private static readonly Brush Bialy = new SolidColorBrush(Color.FromRgb(240, 240, 240));
+        private static readonly Brush Szary = new SolidColorBrush(Color.FromRgb(170, 170, 180));
+        private static readonly Brush Zielony = new SolidColorBrush(Color.FromRgb(120, 220, 120));
+        private static readonly Brush Pomaranczowy = new SolidColorBrush(Color.FromRgb(255, 170, 60));
+        private static readonly Brush Czerwony = new SolidColorBrush(Color.FromRgb(255, 95, 95));
+        private static readonly Brush Niebieski = new SolidColorBrush(Color.FromRgb(130, 190, 255));
+
+        private readonly OknoStrzalki _strzalka = new OknoStrzalki();
+        private readonly bool _zaktualizowano;
+        private DateTime _ostatniaMinuta = DateTime.MinValue;
+        private string _kluczOpcji;
+        private List<Tuple<string, Brush, bool>> _liniePanelu;
+
+        public OknoTrenera(bool autostart, bool zaktualizowano)
+        {
+            _autostart = autostart;
+            _zaktualizowano = zaktualizowano;
+            Title = "Trener Ustawki";
+            WindowStyle = WindowStyle.None;
+            AllowsTransparency = true;
+            Background = Brushes.Transparent;
+            Topmost = true;
+            ShowInTaskbar = false; // Trener ma ikone w zasobniku (przy zegarze)
+            ResizeMode = ResizeMode.NoResize;
+            SizeToContent = SizeToContent.WidthAndHeight;
+            ShowActivated = false;
+
+            _tresc = new StackPanel { MaxWidth = 380 };
+            var ramka = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(215, 18, 18, 26)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(230, 201, 162, 39)),
+                BorderThickness = new Thickness(2),
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(11, 8, 11, 9),
+                Child = _tresc,
+                LayoutTransform = _skala,
+                Cursor = Cursors.SizeAll
+            };
+            Content = ramka;
+
+            MouseLeftButtonDown += (s, e) =>
+            {
+                try { DragMove(); ZapiszPozycje(); }
+                catch (Exception) { }
+            };
+
+            var menu = new ContextMenu();
+            menu.Items.Add(Pozycja("Otworz notatki", OtworzNotatki));
+            menu.Items.Add(Pozycja("Statystyki moich gier", PokazStatystyki));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Pozycja("Wiekszy", delegate { ZmienSkale(0.1); }));
+            menu.Items.Add(Pozycja("Mniejszy", delegate { ZmienSkale(-0.1); }));
+            _menuAutostart = new MenuItem { Header = "Uruchamiaj z Windows", IsCheckable = true };
+            _menuAutostart.Click += delegate
+            {
+                Autostart.Ustaw(_menuAutostart.IsChecked);
+                _menuAutostart.IsChecked = Autostart.Wlaczony;
+            };
+            menu.Items.Add(_menuAutostart);
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Pozycja("Zamknij Trenera", delegate { Close(); }));
+            menu.Opened += delegate { _menuAutostart.IsChecked = Autostart.Wlaczony; };
+            ContextMenu = menu;
+
+            WczytajPozycje();
+            WczytajNotatki(true);
+            _czytnik.FolderZUstawien = _notatki.FolderLogow;
+            _czytnik.Start();
+
+            _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+            _timer.Tick += delegate { Odswiez(); };
+            _timer.Start();
+            Odswiez();
+
+            UtworzIkone();
+            Closed += delegate
+            {
+                _czytnik.Stop();
+                ZapiszPozycje();
+                if (_ikona != null)
+                {
+                    _ikona.Visible = false;
+                    _ikona.Dispose();
+                }
+                _strzalka.Close();
+            };
+        }
+
+        private static MenuItem Pozycja(string tekst, Action akcja)
+        {
+            var mi = new MenuItem { Header = tekst };
+            mi.Click += delegate { akcja(); };
+            return mi;
+        }
+
+        private void ZmienSkale(double d)
+        {
+            _dodatkowaSkala = Math.Max(-0.5, Math.Min(1.5, _dodatkowaSkala + d));
+            ZapiszPozycje();
+            _ostatniWidok = null;
+        }
+
+        // --- Odswiezanie ---
+
+        private void Odswiez()
+        {
+            try
+            {
+                WczytajNotatki(false);
+                var nowy = _czytnik.Pobierz(ref _wersja);
+                if (nowy != null)
+                    _stan = nowy;
+
+                if ((DateTime.Now - _ostatniaMinuta).TotalSeconds > 60)
+                {
+                    _ostatniaMinuta = DateTime.Now;
+                    Bohaterowie.Odswiez();
+                    Aktualizacje.Sprawdz(false);
+                    if (_ikonaAktualizacja != null)
+                        _ikonaAktualizacja.Text = Aktualizacje.Stan ?? ("Sprawdź aktualizacje (wersja " + Aktualizacje.Wersja + ")");
+                }
+
+                bool hsNaWierzchu = HearthstoneNaWierzchu();
+                _strzalka.Aktualizuj(_notatki.Strzalka && hsNaWierzchu && SugerujUlepszenie(_stan));
+
+                double sk = Math.Max(0.4, _notatki.Skala + _dodatkowaSkala);
+                _skala.ScaleX = sk;
+                _skala.ScaleY = sk;
+
+                // Po recznym uruchomieniu okno widac przez 15 s; przy autostarcie od razu sie chowa
+                bool widoczny = _notatki.ZawszeWidoczny || _zawszeZMenu || DateTime.Now < _pokazDo
+                                || hsNaWierzchu
+                                || (!_autostart && (DateTime.Now - _start).TotalSeconds < 15);
+                if (!widoczny)
+                {
+                    if (Visibility == Visibility.Visible) Hide();
+                    return;
+                }
+                if (Visibility != Visibility.Visible)
+                    Show();
+                Topmost = true;
+
+                Rysuj();
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("Odswiez: " + ex);
+            }
+        }
+
+        private bool HearthstoneNaWierzchu()
+        {
+            IntPtr h = GetForegroundWindow();
+            if (h == IntPtr.Zero)
+                return false;
+            if (h == new System.Windows.Interop.WindowInteropHelper(this).Handle)
+                return true;
+            var sb = new StringBuilder(256);
+            GetWindowText(h, sb, sb.Capacity);
+            return sb.ToString() == "Hearthstone";
+        }
+
+        private void Rysuj()
+        {
+            var linie = new List<Tuple<string, Brush, bool>>();
+            var s = _stan;
+
+            if (s.WUstawce && s.Tura <= 0 && s.OpcjeBohatera.Count > 0 && !s.Zakonczona)
+            {
+                RysujWyborBohatera(s, linie);
+            }
+            else if (!s.WUstawce || s.Tura <= 0)
+            {
+                linie.Add(L("TRENER USTAWKI", Zloty, true));
+                string k = _czytnik.Komunikat;
+                linie.Add(L(k ?? (s.WUstawce ? "Wybierz bohatera..." : "Czekam na gre w Ustawce."), Szary, false));
+            }
+            else if (s.Zakonczona)
+            {
+                linie.Add(L("TRENER USTAWKI", Zloty, true));
+                linie.Add(L(s.Miejsce > 0 ? "Gra zakonczona - miejsce " + s.Miejsce + ". Zapisane w historii." : "Gra zakonczona.", Szary, false));
+                linie.Add(L("Statystyki: prawy klik - Statystyki moich gier.", Szary, false));
+            }
+            else
+            {
+                RysujGre(s, linie);
+            }
+
+            string klucz = string.Join("\n", linie.Select(x => x.Item1).ToArray()) + _skala.ScaleX;
+            if (klucz == _ostatniWidok)
+                return;
+            _ostatniWidok = klucz;
+
+            _tresc.Children.Clear();
+            foreach (var l in linie)
+            {
+                _tresc.Children.Add(new TextBlock
+                {
+                    Text = l.Item1.Length == 0 ? " " : l.Item1,
+                    Foreground = l.Item2,
+                    FontSize = l.Item1.Length == 0 ? 5 : 14,
+                    FontWeight = l.Item3 ? FontWeights.Bold : FontWeights.Normal,
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
+        }
+
+        private void RysujGre(StanGry s, List<Tuple<string, Brush, bool>> linie)
+        {
+            int poziom = Math.Max(1, s.Poziom);
+            linie.Add(L("TRENER USTAWKI  -  tura " + s.Tura + (s.Walka ? "  (walka)" : ""), Zloty, true));
+            string zloto = !s.Walka && s.Zloto >= 0 ? "     Zloto: " + s.Zloto : "";
+            linie.Add(L("Poziom: " + poziom + "     Zycie: " + (s.ZnamZycie ? s.Zycie.ToString() : "?") + zloto, Bialy, false));
+
+            // Rada o poziomie + zloto
+            Brush kolor;
+            string rada = RadaPoziomu(s, poziom, out kolor);
+            linie.Add(L("", Bialy, false));
+            foreach (var r in rada.Split('\n'))
+                linie.Add(L(r, kolor, false));
+
+            if (s.Plansza.Count > 0)
+            {
+                linie.Add(L("", Bialy, false));
+                linie.Add(L("Twoja plansza: " + string.Join(", ",
+                    s.Plansza.Select(p => p.Value + "x " + Nazwa(p.Key)).ToArray()), Bialy, false));
+            }
+
+            // Potrojne (tylko w karczmie)
+            if (!s.Walka && s.Pary.Count > 0)
+            {
+                linie.Add(L("Do potrojenia (szukaj 3. kopii): " + string.Join(", ",
+                    s.Pary.Select(p => p.Key).ToArray()), Niebieski, false));
+            }
+
+            // Plemiona w lobby i rywale
+            if (s.PlemionaWGrze.Count > 0)
+            {
+                linie.Add(L("", Bialy, false));
+                linie.Add(L("Plemiona w grze: " + string.Join(", ",
+                    s.PlemionaWGrze.Select(p => Nazwa(p)).ToArray()), Szary, false));
+            }
+
+            var zbierane = s.Rywale.Where(r => r.GlownePlemie != null)
+                                   .GroupBy(r => r.GlownePlemie)
+                                   .Select(g => new KeyValuePair<string, int>(g.Key, g.Count()))
+                                   .OrderByDescending(k => k.Value).ThenBy(k => k.Key, StringComparer.Ordinal)
+                                   .ToList();
+            if (zbierane.Count > 0)
+            {
+                linie.Add(L("Rywale zbieraja: " + string.Join(", ",
+                    zbierane.Select(k => Nazwa(k.Key) + " " + k.Value).ToArray()), Szary, false));
+                string moje = s.GlownePlemie;
+                if (moje != null)
+                {
+                    int ilu = zbierane.Where(k => k.Key == moje).Select(k => k.Value).FirstOrDefault();
+                    if (ilu >= 2)
+                        linie.Add(L("Uwaga: " + Nazwa(moje) + " zbiera tez " + ilu + " rywali - karty beda rzadsze.", Pomaranczowy, false));
+                }
+            }
+
+            // Notatki: plemiona z lobby, bohater, zawsze
+            foreach (var p in s.PlemionaWGrze)
+            {
+                List<string> n;
+                if (_notatki.Sekcje.TryGetValue(p, out n) && n.Count > 0)
+                    linie.Add(L("- " + Nazwa(p) + ": " + string.Join(" ", n.ToArray()), Bialy, false));
+            }
+            if (!string.IsNullOrEmpty(s.Bohater))
+            {
+                List<string> nb;
+                if (_notatki.Sekcje.TryGetValue(s.Bohater.Trim().ToUpperInvariant(), out nb) && nb.Count > 0)
+                {
+                    linie.Add(L("", Bialy, false));
+                    linie.Add(L(s.Bohater + ": " + string.Join(" ", nb.ToArray()), Bialy, false));
+                }
+                else
+                {
+                    linie.Add(L("Bohater: " + s.Bohater, Szary, false));
+                }
+            }
+
+            List<string> zawsze;
+            if (_notatki.Sekcje.TryGetValue("ZAWSZE", out zawsze) && zawsze.Count > 0)
+            {
+                linie.Add(L("", Bialy, false));
+                foreach (var z in zawsze)
+                    linie.Add(L("* " + z, Szary, false));
+            }
+        }
+
+        private static Tuple<string, Brush, bool> L(string t, Brush b, bool pogrubiony)
+        {
+            return Tuple.Create(t, b, pogrubiony);
+        }
+
+        // Strzalka: jestes za planem, stac Cie na ulepszenie i nie masz malo zycia
+        private bool SugerujUlepszenie(StanGry s)
+        {
+            if (s == null || !s.WUstawce || s.Zakonczona || s.Tura <= 0 || s.Walka)
+                return false;
+            int poziom = Math.Max(1, s.Poziom);
+            if (poziom >= 6 || s.KosztUlepszenia < 0 || s.Zloto < s.KosztUlepszenia)
+                return false;
+            if (s.ZnamZycie && s.Zycie <= _notatki.ProgNiskiegoZycia)
+                return false;
+            return poziom < PlanNaKoniecTury(s.Tura);
+        }
+
+        private static string Plemiona(IEnumerable<string> p)
+        {
+            return string.Join(", ", p.Select(x => Nazwa(x)).ToArray());
+        }
+
+        private void RysujWyborBohatera(StanGry s, List<Tuple<string, Brush, bool>> linie)
+        {
+            string klucz = string.Join("|", s.OpcjeBohatera.Select(o => o.Value).ToArray()) + "|" + Bohaterowie.MamDane;
+            if (klucz == _kluczOpcji && _liniePanelu != null)
+            {
+                linie.AddRange(_liniePanelu);
+                return;
+            }
+
+            var nowe = new List<Tuple<string, Brush, bool>>();
+            nowe.Add(L("TRENER USTAWKI  -  wybór bohatera", Zloty, true));
+            List<WpisHistorii> historia;
+            try { historia = Historia.Wczytaj(); }
+            catch (Exception) { historia = new List<WpisHistorii>(); }
+
+            var opcje = s.OpcjeBohatera
+                .Select(o => new { Nazwa = o.Key, Stat = Bohaterowie.Znajdz(o.Value) })
+                .OrderBy(o => o.Stat == null ? 99 : o.Stat.SrednieMiejsce)
+                .ToList();
+
+            if (!Bohaterowie.MamDane)
+                nowe.Add(L("Pobieram statystyki bohaterów... (potrzebny internet)", Szary, false));
+
+            int nr = 0;
+            foreach (var o in opcje)
+            {
+                nr++;
+                nowe.Add(L("", Bialy, false));
+                if (o.Stat == null)
+                {
+                    nowe.Add(L(nr + ". " + o.Nazwa + "  -  brak danych", Bialy, true));
+                }
+                else
+                {
+                    Brush kolor = nr == 1 ? Zielony : o.Stat.SrednieMiejsce <= 4.2 ? Bialy : Pomaranczowy;
+                    nowe.Add(L(nr + ". " + o.Nazwa + "  -  śr. miejsce " +
+                               o.Stat.SrednieMiejsce.ToString("0.00", CultureInfo.GetCultureInfo("pl-PL")), kolor, true));
+                    var lepsze = o.Stat.WplywPlemion.Where(k => k.Value < 0).OrderBy(k => k.Value).Take(3).Select(k => k.Key).ToList();
+                    var gorsze = o.Stat.WplywPlemion.Where(k => k.Value >= 0.03).OrderByDescending(k => k.Value).Take(2).Select(k => k.Key).ToList();
+                    if (lepsze.Count > 0)
+                        nowe.Add(L("    najlepiej z: " + Plemiona(lepsze), Bialy, false));
+                    if (gorsze.Count > 0)
+                        nowe.Add(L("    słabiej z: " + Plemiona(gorsze), Szary, false));
+                }
+                var moje = historia.Where(h => string.Equals(h.Bohater, o.Nazwa, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (moje.Count > 0)
+                    nowe.Add(L("    Twoje gry: " + moje.Count + ", śr. miejsce " +
+                               moje.Average(h => h.Miejsce).ToString("0.0", CultureInfo.GetCultureInfo("pl-PL")), Niebieski, false));
+            }
+
+            nowe.Add(L("", Bialy, false));
+            nowe.Add(L("Porównaj plemiona z banerem gry. Dane: Firestone, ostatni patch" +
+                       (Bohaterowie.Aktualnosc != null ? " (" + Bohaterowie.Aktualnosc + ")" : "") + ".", Szary, false));
+
+            _kluczOpcji = klucz;
+            _liniePanelu = nowe;
+            linie.AddRange(nowe);
+        }
+
+        // Poziom, ktory wedlug planu powinienes miec NA KONIEC danej tury
+        private static int PlanNaKoniecTury(int tura)
+        {
+            if (tura <= 1) return 1;
+            if (tura <= 4) return 2;
+            if (tura <= 6) return 3;
+            if (tura <= 8) return 4;
+            if (tura <= 10) return 5;
+            return 6;
+        }
+
+        private static string Stronnicy(int n)
+        {
+            if (n == 1) return "1 stronnika";
+            return n + " stronnikow";
+        }
+
+        private string RadaPoziomu(StanGry s, int poziom, out Brush kolor)
+        {
+            int niskie = _notatki.ProgNiskiegoZycia;
+            int wysokie = _notatki.ProgWysokiegoZycia;
+            int plan = PlanNaKoniecTury(s.Tura);
+            string planTekst = "Plan: poziom " + plan + " do konca tej tury.";
+
+            // Informacja o koszcie ulepszenia (tylko w karczmie, gdy znamy koszt i zloto)
+            string kosztTekst = null;
+            bool stac = false;
+            if (!s.Walka && s.KosztUlepszenia >= 0 && s.Zloto >= 0 && poziom < 6)
+            {
+                int koszt = s.KosztUlepszenia;
+                if (s.Zloto >= koszt)
+                {
+                    stac = true;
+                    int reszta = s.Zloto - koszt;
+                    int kupisz = reszta / _notatki.KosztStronnika;
+                    kosztTekst = "Ulepszenie: " + koszt + " zl. Po ulepszeniu zostanie " + reszta + " zl"
+                                 + (kupisz > 0 ? " = " + Stronnicy(kupisz) + "." : " (bez zakupow).");
+                }
+                else
+                {
+                    kosztTekst = "Ulepszenie: " + koszt + " zl (brakuje " + (koszt - s.Zloto) + ").";
+                }
+            }
+
+            string rada;
+            if (poziom >= 6)
+            {
+                kolor = Zielony;
+                rada = "Masz maksymalny poziom. Wzmacniaj plansze.";
+            }
+            else if (s.ZnamZycie && s.Zycie <= niskie)
+            {
+                kolor = Czerwony;
+                rada = planTekst + "\nMALO ZYCIA (" + s.Zycie + "): najpierw wzmocnij plansze.\nPodnos poziom tylko, jesli od razu da to silniejsza plansze.";
+            }
+            else if (poziom > plan)
+            {
+                kolor = Zielony;
+                rada = planTekst + "\nJestes PRZED planem - odswiezaj i wzmacniaj plansze.";
+            }
+            else if (poziom == plan)
+            {
+                kolor = Zielony;
+                rada = planTekst + "\nJestes zgodnie z planem.";
+                if (s.ZnamZycie && s.Zycie >= wysokie)
+                    rada += "\nDuzo zycia - mozesz rozwazyc szybszy poziom.";
+            }
+            else
+            {
+                kolor = Pomaranczowy;
+                int roznica = plan - poziom;
+                rada = planTekst + "\nJestes " + roznica + (roznica == 1 ? " poziom" : " poziomy") + " ZA planem";
+                rada += stac ? " - stac Cie na ulepszenie, podnies w tej turze." : " - rozwaz podniesienie w tej turze.";
+                if (s.ZnamZycie && s.Zycie < wysokie)
+                    rada += "\nZycia srednio: podnos, jesli plansza wygrywa walki.";
+            }
+
+            if (kosztTekst != null)
+                rada += "\n" + kosztTekst;
+            return rada;
+        }
+
+        public static string Nazwa(string plemie)
+        {
+            switch (plemie)
+            {
+                case "BEAST": return "Bestie";
+                case "DEMON": return "Demony";
+                case "DRAGON": return "Smoki";
+                case "ELEMENTAL": return "Zywiolaki";
+                case "MECH": return "Mechy";
+                case "MURLOC": return "Murloki";
+                case "NAGA": return "Nagi";
+                case "PIRATE": return "Piraci";
+                case "QUILBOAR": return "Kolczaki";
+                case "UNDEAD": return "Nieumarli";
+                case "ABERRATION": return "Aberracje";
+                case "":
+                case null: return "mieszana";
+                default: return plemie.Substring(0, 1) + plemie.Substring(1).ToLowerInvariant();
+            }
+        }
+
+        // --- Ikona w zasobniku (pasek zadan, przy zegarze) ---
+
+        private void UtworzIkone()
+        {
+            try
+            {
+                var menu = new System.Windows.Forms.ContextMenuStrip();
+
+                var pokaz = new System.Windows.Forms.ToolStripMenuItem("Pokaż okienko Trenera");
+                pokaz.Font = new System.Drawing.Font(pokaz.Font, System.Drawing.FontStyle.Bold);
+                pokaz.Click += delegate { PokazNaChwile(); };
+                menu.Items.Add(pokaz);
+
+                _ikonaZawsze = new System.Windows.Forms.ToolStripMenuItem("Zawsze widoczne (też poza grą)");
+                _ikonaZawsze.Click += delegate
+                {
+                    _zawszeZMenu = !_zawszeZMenu;
+                    _ikonaZawsze.Checked = _zawszeZMenu;
+                    Odswiez();
+                };
+                menu.Items.Add(_ikonaZawsze);
+
+                menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+                var notatki = new System.Windows.Forms.ToolStripMenuItem("Otwórz notatki");
+                notatki.Click += delegate { OtworzNotatki(); };
+                menu.Items.Add(notatki);
+                var stat = new System.Windows.Forms.ToolStripMenuItem("Statystyki moich gier");
+                stat.Click += delegate { PokazStatystyki(); };
+                menu.Items.Add(stat);
+
+                _ikonaAutostart = new System.Windows.Forms.ToolStripMenuItem("Uruchamiaj z Windows");
+                _ikonaAutostart.Click += delegate
+                {
+                    Autostart.Ustaw(!Autostart.Wlaczony);
+                    _ikonaAutostart.Checked = Autostart.Wlaczony;
+                };
+                menu.Items.Add(_ikonaAutostart);
+
+                var strz = new System.Windows.Forms.ToolStripMenuItem("Ustaw strzałkę ulepszenia");
+                strz.Click += delegate { _strzalka.ZacznijKalibracje(); };
+                menu.Items.Add(strz);
+
+                _ikonaAktualizacja = new System.Windows.Forms.ToolStripMenuItem("Sprawdź aktualizacje (wersja " + Aktualizacje.Wersja + ")");
+                _ikonaAktualizacja.Enabled = Aktualizacje.Wlaczone;
+                _ikonaAktualizacja.Click += delegate
+                {
+                    Aktualizacje.Sprawdz(true);
+                    _ikonaAktualizacja.Text = Aktualizacje.Stan ?? "Sprawdzam...";
+                };
+                menu.Items.Add(_ikonaAktualizacja);
+
+                menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+                var zamknij = new System.Windows.Forms.ToolStripMenuItem("Zamknij Trenera");
+                zamknij.Click += delegate { Close(); };
+                menu.Items.Add(zamknij);
+
+                menu.Opening += delegate
+                {
+                    _ikonaAutostart.Checked = Autostart.Wlaczony;
+                    _ikonaZawsze.Checked = _zawszeZMenu;
+                };
+
+                _ikona = new System.Windows.Forms.NotifyIcon
+                {
+                    Icon = NarysujIkone(),
+                    Text = "Trener Ustawki (prawy klik: menu)",
+                    ContextMenuStrip = menu,
+                    Visible = true
+                };
+                _ikona.DoubleClick += delegate { PokazNaChwile(); };
+
+                bool logi = LogiHearthstone.Wlacz();
+                if (logi)
+                    _ikona.ShowBalloonTip(8000, "Trener Ustawki",
+                        "Włączyłem zapis logu gry w Hearthstone. Jeśli gra jest włączona, uruchom ją ponownie.",
+                        System.Windows.Forms.ToolTipIcon.Info);
+                else if (_zaktualizowano)
+                    _ikona.ShowBalloonTip(5000, "Trener Ustawki zaktualizowany",
+                        "Działa nowa wersja " + Aktualizacje.Wersja + ".",
+                        System.Windows.Forms.ToolTipIcon.Info);
+                else if (!_autostart)
+                    _ikona.ShowBalloonTip(4000, "Trener Ustawki działa",
+                        "Ikona Trenera jest tutaj, przy zegarze. Prawy klik: menu i zamykanie.",
+                        System.Windows.Forms.ToolTipIcon.Info);
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("Ikona: " + ex);
+            }
+        }
+
+        private void PokazNaChwile()
+        {
+            _pokazDo = DateTime.Now.AddSeconds(20);
+            Odswiez();
+        }
+
+        // Prosta ikona: zlote kolko z litera T
+        private static System.Drawing.Icon NarysujIkone()
+        {
+            using (var bmp = new System.Drawing.Bitmap(32, 32))
+            {
+                using (var g = System.Drawing.Graphics.FromImage(bmp))
+                using (var tlo = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(232, 192, 74)))
+                using (var obwodka = new System.Drawing.Pen(System.Drawing.Color.FromArgb(120, 90, 20), 2))
+                using (var czcionka = new System.Drawing.Font("Segoe UI", 17, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Pixel))
+                using (var format = new System.Drawing.StringFormat { Alignment = System.Drawing.StringAlignment.Center, LineAlignment = System.Drawing.StringAlignment.Center })
+                {
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                    g.FillEllipse(tlo, 1, 1, 29, 29);
+                    g.DrawEllipse(obwodka, 1, 1, 29, 29);
+                    g.DrawString("T", czcionka, System.Drawing.Brushes.Black, new System.Drawing.RectangleF(0, 1, 32, 32), format);
+                }
+                return System.Drawing.Icon.FromHandle(bmp.GetHicon());
+            }
+        }
+
+        // --- Statystyki ---
+
+        private void PokazStatystyki()
+        {
+            try
+            {
+                var gry = Historia.Wczytaj();
+                if (gry.Count == 0)
+                {
+                    MessageBox.Show("Nie ma jeszcze zapisanych gier.\n\nTrener zapisuje kazda skonczona gre w Ustawce. " +
+                                    "Przy pierwszym uruchomieniu wczytuje tez gry ze starszych logow Hearthstone - " +
+                                    "to moze potrwac kilka minut.", "Trener Ustawki");
+                    return;
+                }
+                Directory.CreateDirectory(Pliki.Folder);
+                File.WriteAllText(Pliki.Statystyki, Statystyki.Html(gry), new UTF8Encoding(true));
+                Process.Start(new ProcessStartInfo(Pliki.Statystyki) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("Statystyki: " + ex);
+                MessageBox.Show("Nie udalo sie przygotowac statystyk: " + ex.Message, "Trener Ustawki");
+            }
+        }
+
+        // --- Notatki i pozycja ---
+
+        private void WczytajNotatki(bool wymus)
+        {
+            try
+            {
+                if (!File.Exists(Pliki.Notatki))
+                    return;
+                var m = File.GetLastWriteTime(Pliki.Notatki);
+                if (!wymus && m == _notatkiMtime)
+                    return;
+                _notatkiMtime = m;
+                _notatki = Notatki.Wczytaj();
+                _czytnik.FolderZUstawien = _notatki.FolderLogow;
+                _ostatniWidok = null;
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("Notatki: " + ex.Message);
+            }
+        }
+
+        private void OtworzNotatki()
+        {
+            try
+            {
+                if (!File.Exists(Pliki.Notatki))
+                {
+                    Directory.CreateDirectory(Pliki.Folder);
+                    File.WriteAllText(Pliki.Notatki, "[ZAWSZE]\r\nTu wpisz swoje notatki.\r\n", new UTF8Encoding(true));
+                }
+                Process.Start("notepad.exe", "\"" + Pliki.Notatki + "\"");
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("OtworzNotatki: " + ex.Message);
+            }
+        }
+
+        private void WczytajPozycje()
+        {
+            Left = SystemParameters.WorkArea.Right - 420;
+            Top = SystemParameters.WorkArea.Top + 200;
+            try
+            {
+                if (!File.Exists(Pliki.Pozycja))
+                    return;
+                var cz = File.ReadAllText(Pliki.Pozycja).Split(';');
+                double x, y, sk;
+                if (cz.Length >= 2
+                    && double.TryParse(cz[0], NumberStyles.Float, CultureInfo.InvariantCulture, out x)
+                    && double.TryParse(cz[1], NumberStyles.Float, CultureInfo.InvariantCulture, out y))
+                {
+                    if (x > SystemParameters.VirtualScreenLeft - 50 && x < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 50
+                        && y > SystemParameters.VirtualScreenTop - 50 && y < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 50)
+                    {
+                        Left = x;
+                        Top = y;
+                    }
+                }
+                if (cz.Length >= 3 && double.TryParse(cz[2], NumberStyles.Float, CultureInfo.InvariantCulture, out sk))
+                    _dodatkowaSkala = sk;
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private void ZapiszPozycje()
+        {
+            try
+            {
+                Directory.CreateDirectory(Pliki.Folder);
+                File.WriteAllText(Pliki.Pozycja,
+                    Left.ToString(CultureInfo.InvariantCulture) + ";" +
+                    Top.ToString(CultureInfo.InvariantCulture) + ";" +
+                    _dodatkowaSkala.ToString(CultureInfo.InvariantCulture));
+            }
+            catch (Exception)
+            {
+            }
+        }
+    }
+}
