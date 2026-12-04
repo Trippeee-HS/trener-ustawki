@@ -165,6 +165,7 @@ namespace TrenerUstawki
         public int Poziom;
         public string Plemie;
         public string PlemionaWGrze;
+        public string Tryb = "solo";     // solo albo duo
         public int[] TuraPoziomu = new int[7]; // indeks = poziom (2..6), 0 = nie osiagnieto
     }
 
@@ -173,7 +174,7 @@ namespace TrenerUstawki
         private static readonly object Blokada = new object();
         private static HashSet<string> _klucze;
 
-        private const string Naglowek = "data;bohater;miejsce;tura_konca;poziom_konca;glowne_plemie;plemiona_w_grze;tura_poz2;tura_poz3;tura_poz4;tura_poz5;tura_poz6;klucz";
+        private const string Naglowek = "data;bohater;miejsce;tura_konca;poziom_konca;glowne_plemie;plemiona_w_grze;tura_poz2;tura_poz3;tura_poz4;tura_poz5;tura_poz6;klucz;tryb";
 
         private static string Czysc(string s)
         {
@@ -224,7 +225,7 @@ namespace TrenerUstawki
                         int t;
                         sb.Append(s.TuraPoziomu.TryGetValue(p, out t) ? t : 0).Append(';');
                     }
-                    sb.Append(Czysc(klucz)).AppendLine();
+                    sb.Append(Czysc(klucz)).Append(';').Append(s.Duo ? "duo" : "solo").AppendLine();
 
                     Directory.CreateDirectory(Pliki.Folder);
                     File.AppendAllText(Pliki.Historia, sb.ToString(), new UTF8Encoding(true));
@@ -288,7 +289,8 @@ namespace TrenerUstawki
                         Poziom = Int(c[4]),
                         Plemie = c[5],
                         PlemionaWGrze = c[6],
-                        Klucz = c[12]
+                        Klucz = c[12],
+                        Tryb = c.Length >= 14 && c[13] == "duo" ? "duo" : "solo"
                     };
                     for (int p = 2; p <= 6; p++)
                         w.TuraPoziomu[p] = Int(c[5 + p]);
@@ -305,6 +307,44 @@ namespace TrenerUstawki
             return int.TryParse(s, out n) ? n : 0;
         }
 
+        // Starsze wpisy nie mialy trybu gry - dopisz go tam, gdzie wiadomo (z logow)
+        private static void UzupelnijTryby(Dictionary<string, string> tryby)
+        {
+            if (tryby.Count == 0)
+                return;
+            lock (Blokada)
+            {
+                try
+                {
+                    if (!File.Exists(Pliki.Historia))
+                        return;
+                    var linie = File.ReadAllLines(Pliki.Historia, Encoding.UTF8).ToList();
+                    bool zmiana = false;
+                    for (int i = 0; i < linie.Count; i++)
+                    {
+                        var c = linie[i].Split(';');
+                        if (i == 0)
+                        {
+                            if (c.Length == 13) { linie[i] = linie[i] + ";tryb"; zmiana = true; }
+                            continue;
+                        }
+                        string tryb;
+                        if (c.Length == 13 && tryby.TryGetValue(c[12], out tryb))
+                        {
+                            linie[i] = linie[i] + ";" + tryb;
+                            zmiana = true;
+                        }
+                    }
+                    if (zmiana)
+                        File.WriteAllLines(Pliki.Historia, linie.ToArray(), new UTF8Encoding(true));
+                }
+                catch (Exception ex)
+                {
+                    Pliki.Loguj("Tryby: " + ex.Message);
+                }
+            }
+        }
+
         // Jednorazowy import gier z wczesniejszych logow (w tle)
         public static void ImportujStare(string folderLogow, string pomin)
         {
@@ -318,6 +358,7 @@ namespace TrenerUstawki
                 // Pierwsze uruchomienie z baza kart: przejrzyj tez stare logi (gry sie nie zdubluja)
                 bool bezKart = !File.Exists(Path.Combine(Pliki.Folder, "karty2.txt")) || !File.Exists(Walki.Plik);
                 var pliki = new List<string>();
+                var tryby = new Dictionary<string, string>();
                 foreach (var f in Directory.GetDirectories(folderLogow, "Hearthstone_*"))
                 {
                     foreach (var nazwa in new[] { "Power_old.log", "Power.log" })
@@ -340,7 +381,7 @@ namespace TrenerUstawki
                     int dodane = 0;
                     var parser = new LogParser();
                     string plik = p;
-                    parser.PrzedNowaGra = s => { Karty.Scal(s); if (Zapisz(plik, s)) dodane++; };
+                    parser.PrzedNowaGra = s => { Karty.Scal(s); if (s.WUstawce) tryby[Klucz(plik, s)] = s.Duo ? "duo" : "solo"; if (Zapisz(plik, s)) dodane++; };
                     parser.PoRundzie = (walki, wygrana) => Walki.Zapisz(plik, walki, wygrana);
                     using (var fs = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                     using (var sr = new StreamReader(fs, Encoding.UTF8))
@@ -353,6 +394,8 @@ namespace TrenerUstawki
                         }
                     }
                     var ostatnia = parser.Stan();
+                    if (ostatnia.WUstawce)
+                        tryby[Klucz(p, ostatnia)] = ostatnia.Duo ? "duo" : "solo";
                     Karty.Scal(ostatnia);
                     Karty.Zapisz();
                     if (Zapisz(p, ostatnia))
@@ -363,6 +406,7 @@ namespace TrenerUstawki
                         File.AppendAllText(Pliki.Zaimportowane, znacznik + Environment.NewLine);
                     Pliki.Loguj("Import: " + p + " - dodano gier: " + dodane);
                 }
+                UzupelnijTryby(tryby);
             }
             catch (Exception ex)
             {

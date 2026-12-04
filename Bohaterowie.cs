@@ -23,17 +23,36 @@ namespace TrenerUstawki
         public Dictionary<string, double> WplywPlemion = new Dictionary<string, double>();
     }
 
+    // Jeden zestaw statystyk (zwykla Ustawka albo duo)
+    internal class ZbiorStatystyk
+    {
+        public string Adres, Plik;
+        public Dictionary<string, StatBohatera> Dane;
+        public string Aktualnosc;
+        public DateTime OstatniePobranie = DateTime.MinValue;
+        public volatile bool Pobieranie;
+    }
+
     public static class Bohaterowie
     {
-        private const string Adres = "https://static.zerotoheroes.com/api/bgs/hero-stats/mmr-100/last-patch/overview-from-hourly.gz.json";
         private static readonly object Blokada = new object();
-        private static Dictionary<string, StatBohatera> _dane;
-        private static DateTime _ostatniePobranie = DateTime.MinValue;
-        private static volatile bool _pobieranie;
+        private static readonly ZbiorStatystyk Solo = new ZbiorStatystyk
+        {
+            Adres = "https://static.zerotoheroes.com/api/bgs/hero-stats/mmr-100/last-patch/overview-from-hourly.gz.json",
+            Plik = "bohaterowie.json"
+        };
+        private static readonly ZbiorStatystyk Duo = new ZbiorStatystyk
+        {
+            Adres = "https://static.zerotoheroes.com/api/bgs/duo/hero-stats/mmr-100/last-patch/overview-from-hourly.gz.json",
+            Plik = "bohaterowie_duo.json"
+        };
 
-        public static string Aktualnosc;   // np. "dane z 2026-12-04"
+        // Ustawiane przez okno: czy biezaca gra to duo (wtedy uzywamy statystyk duo)
+        public static volatile bool TrybDuo;
 
-        private static string Plik { get { return Path.Combine(Pliki.Folder, "bohaterowie.json"); } }
+        private static ZbiorStatystyk Biezacy { get { return TrybDuo ? Duo : Solo; } }
+
+        public static string Aktualnosc { get { return Biezacy.Aktualnosc; } }
 
         // Numery plemion uzywane w danych Firestone (wyliczenie Race z Hearthstone)
         private static string Plemie(int nr)
@@ -68,50 +87,58 @@ namespace TrenerUstawki
         {
             lock (Blokada)
             {
-                if (_dane == null)
+                var z = Biezacy;
+                if (z.Dane == null)
                     return null;
                 StatBohatera s;
-                return _dane.TryGetValue(Normalizuj(karta), out s) ? s : null;
+                return z.Dane.TryGetValue(Normalizuj(karta), out s) ? s : null;
             }
         }
 
         public static bool MamDane
         {
-            get { lock (Blokada) { return _dane != null && _dane.Count > 0; } }
+            get { lock (Blokada) { var z = Biezacy; return z.Dane != null && z.Dane.Count > 0; } }
         }
 
-        // Wczytuje z pliku, a jesli dane sa starsze niz 12 h - pobiera nowe w tle
+        // Wczytuje z plikow, a jesli dane sa starsze niz 12 h - pobiera nowe w tle (oba zestawy)
         public static void Odswiez()
         {
-            if (_pobieranie)
+            Odswiez(Solo);
+            Odswiez(Duo);
+        }
+
+        private static void Odswiez(ZbiorStatystyk z)
+        {
+            if (z.Pobieranie)
                 return;
-            if (!MamDane && File.Exists(Plik))
+            string plik = Path.Combine(Pliki.Folder, z.Plik);
+            if (z.Dane == null && File.Exists(plik))
             {
-                try { Wczytaj(File.ReadAllText(Plik, Encoding.UTF8)); }
+                try { Wczytaj(z, File.ReadAllText(plik, Encoding.UTF8)); }
                 catch (Exception ex) { Pliki.Loguj("Bohaterowie (plik): " + ex.Message); }
             }
-            bool stare = !File.Exists(Plik) || (DateTime.Now - File.GetLastWriteTime(Plik)).TotalHours > 12;
-            if (!stare || (DateTime.Now - _ostatniePobranie).TotalMinutes < 30)
+            bool stare = !File.Exists(plik) || (DateTime.Now - File.GetLastWriteTime(plik)).TotalHours > 12;
+            if (!stare || (DateTime.Now - z.OstatniePobranie).TotalMinutes < 30)
                 return;
 
-            _pobieranie = true;
-            _ostatniePobranie = DateTime.Now;
+            z.Pobieranie = true;
+            z.OstatniePobranie = DateTime.Now;
             var w = new Thread(() =>
             {
                 try
                 {
-                    string json = Pobierz(Adres);
-                    Wczytaj(json);
+                    string json = Pobierz(z.Adres);
+                    Wczytaj(z, json);
                     Directory.CreateDirectory(Pliki.Folder);
-                    File.WriteAllText(Plik, json, Encoding.UTF8);
+                    File.WriteAllText(plik, json, Encoding.UTF8);
                 }
                 catch (Exception ex)
                 {
-                    Pliki.Loguj("Bohaterowie (pobieranie): " + ex.Message);
+                    Pliki.Loguj("Bohaterowie (pobieranie " + z.Plik + "): " + ex.Message);
                 }
                 finally
                 {
-                    _pobieranie = false;
+                    z.Pobieranie = false;
                 }
             });
             w.IsBackground = true;
@@ -152,7 +179,7 @@ namespace TrenerUstawki
             return o == null ? 0 : Convert.ToDouble(o, System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        private static void Wczytaj(string json)
+        private static void Wczytaj(ZbiorStatystyk z, string json)
         {
             var js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 200 };
             var root = js.DeserializeObject(json) as Dictionary<string, object>;
@@ -195,8 +222,8 @@ namespace TrenerUstawki
             }
             lock (Blokada)
             {
-                _dane = wynik;
-                Aktualnosc = data;
+                z.Dane = wynik;
+                z.Aktualnosc = data;
             }
         }
     }

@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 14;
+        public const int Wersja = 15;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,10 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "15",
+                "Szanse już w karczmie: okienka Walka i Eliminacja pokazują wynik Twojej obecnej planszy przeciw ostatniej znanej planszy następnego rywala.",
+                "Osobne statystyki dla zwykłej Ustawki i duo (w duo miejsca 1–4).",
+                "Ranking bohaterów w duo korzysta ze statystyk Firestone dla duo." },
             new[] { "14",
                 "Lepsze procenty walki: symulator jest poprawiany na prawdziwych wynikach Twoich rund (gra zapisuje, czy walka była wygrana) i uczy się dalej z każdą grą.",
                 "Eliminacja uwzględnia limit obrażeń z wczesnych tur.",

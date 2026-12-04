@@ -1,4 +1,4 @@
-14
+15
 Walki.cs
 Znaczniki.cs
 Symulator.cs

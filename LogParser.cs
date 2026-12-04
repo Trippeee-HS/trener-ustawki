@@ -20,6 +20,8 @@ namespace TrenerUstawki
     public class StanGry
     {
         public bool WUstawce;
+        public bool Duo;
+        public MigawkaWalki PrzedWalka;   // w karczmie: nasza plansza teraz vs ostatnia znana plansza nastepnego rywala
         public bool Zakonczona;
         public bool Walka;
         public int Tura;
@@ -81,6 +83,8 @@ namespace TrenerUstawki
         private int _gameEntityId;
         private string _lokalny;
         private bool _ustawka;
+        private bool _duo;
+        private Dictionary<string, MigawkaWalki> _planszaRywala = new Dictionary<string, MigawkaWalki>();   // rywal (CardID bohatera) -> ostatnia walka z nim
         private bool _jestGra;
         private int _biezaca;
         private int _walka;
@@ -124,6 +128,8 @@ namespace TrenerUstawki
             _migawkiRundy = new List<MigawkaWalki>();
             _plemionaKarczmy = new Dictionary<string, int>();
             _wygranaOstatnia = -1;
+            _planszaRywala = new Dictionary<string, MigawkaWalki>();
+            _duo = false;
             _zgloszonaRunda = -1;
             _kartyKarczmy = new HashSet<string>();
             _zbieramOpcje = false;
@@ -203,6 +209,7 @@ namespace TrenerUstawki
             if (tresc.StartsWith("GameType=", StringComparison.Ordinal))
             {
                 _ustawka = tresc.Contains("GT_BATTLEGROUNDS");
+                _duo = tresc.Contains("DUO");
                 return;
             }
             var m = RePlayerName.Match(tresc);
@@ -415,12 +422,80 @@ namespace TrenerUstawki
                     mig.Ich.Add(st);
             }
             _migawka = mig;
+            if (_rywal != null)
+                _planszaRywala[_rywal] = mig;
             if (_migawkiRundy.Count > 0 && _migawkiRundy[0].Tura != mig.Tura)
                 _migawkiRundy.Clear();
             _migawkiRundy.Add(mig);
         }
 
         private List<MigawkaWalki> _migawkiRundy = new List<MigawkaWalki>();
+
+        // Szanse przed walka: nasza obecna plansza kontra plansza nastepnego rywala z ostatniej walki z nim
+        private MigawkaWalki PrzygotujPrzedWalka(int pid, int tura)
+        {
+            int nasz = LokalnyBohater();
+            var bn = Encja(nasz);
+            int nastepny = Liczba(bn, "NEXT_OPPONENT_PLAYER_ID");
+            int encjaGracza;
+            if (nastepny <= 0 && _encjeGraczy.TryGetValue(pid, out encjaGracza))
+                nastepny = Liczba(Encja(encjaGracza), "NEXT_OPPONENT_PLAYER_ID");
+            if (nastepny <= 0)
+                return null;
+            // Bohater rywala z tablicy wynikow (ma tag PLAYER_ID)
+            int idRywala = -1;
+            foreach (var kv in _encje)
+            {
+                if (Tekst(kv.Value, "CARDTYPE") == "HERO" && Liczba(kv.Value, "PLAYER_ID") == nastepny && Liczba(kv.Value, "CONTROLLER") != pid
+                    && Tekst(kv.Value, "ZONE") == "SETASIDE")
+                {
+                    idRywala = kv.Key;
+                    break;
+                }
+            }
+            string karta;
+            if (idRywala < 0 || !_karty.TryGetValue(idRywala, out karta))
+                return null;
+            MigawkaWalki ostatnia;
+            if (!_planszaRywala.TryGetValue(karta, out ostatnia) || ostatnia.Ich.Count == 0)
+                return null;
+            var br = Encja(idRywala);
+            var m = new MigawkaWalki
+            {
+                Walka = -tura,
+                Tura = tura,
+                Rywal = NazwaKarty(idRywala),
+                Ich = ostatnia.Ich,
+                IchPoziom = Liczba(br, "PLAYER_TECH_LEVEL"),
+                IchZycie = Liczba(br, "HEALTH") - Liczba(br, "DAMAGE") + Liczba(br, "ARMOR"),
+                NaszPoziom = Liczba(bn, "PLAYER_TECH_LEVEL"),
+                NaszeZycie = Liczba(bn, "HEALTH") - Liczba(bn, "DAMAGE") + Liczba(bn, "ARMOR"),
+                StaraPlansza = tura - ostatnia.Tura
+            };
+            var ge = Encja(_gameEntityId);
+            if (Liczba(ge, "BACON_COMBAT_DAMAGE_CAP_ENABLED") == 1)
+                m.LimitObrazen = Liczba(ge, "BACON_COMBAT_DAMAGE_CAP");
+            foreach (var kv in _encje)
+            {
+                var t = kv.Value;
+                if (Tekst(t, "CARDTYPE") != "MINION" || Tekst(t, "ZONE") != "PLAY" || Liczba(t, "CONTROLLER") != pid)
+                    continue;
+                m.Nasi.Add(new StronnikSym
+                {
+                    Atak = Liczba(t, "ATK"),
+                    Zdrowie = Liczba(t, "HEALTH") - Liczba(t, "DAMAGE"),
+                    Pozycja = Liczba(t, "ZONE_POSITION"),
+                    Tarcza = Tekst(t, "DIVINE_SHIELD") == "1",
+                    Prowokacja = Tekst(t, "TAUNT") == "1",
+                    Odrodzenie = Tekst(t, "REBORN") == "1",
+                    Jad = Tekst(t, "POISONOUS") == "1" || Tekst(t, "VENOMOUS") == "1",
+                    Szal = Tekst(t, "WINDFURY") == "1" || Tekst(t, "MEGA_WINDFURY") == "1",
+                    Agonia = Tekst(t, "DEATHRATTLE") == "1",
+                    Poziom = Math.Max(1, Liczba(t, "TECH_LEVEL"))
+                });
+            }
+            return m.Nasi.Count > 0 ? m : null;
+        }
         private Dictionary<string, int> _plemionaKarczmy = new Dictionary<string, int>();
         private HashSet<string> _kartyKarczmy = new HashSet<string>();
 
@@ -773,6 +848,9 @@ namespace TrenerUstawki
             // a na ekranie dopiero trwa (tura parzysta). Pokazujemy migawke ostatniej walki.
             s.Bitwa = _migawka;
             s.Bitwy = new List<MigawkaWalki>(_migawkiRundy);
+            s.Duo = _duo;
+            if (!s.Walka && s.Tura > 0)
+                s.PrzedWalka = PrzygotujPrzedWalka(pid, s.Tura);
             s.Plansza = plansza.OrderByDescending(k => k.Value).ThenBy(k => k.Key, StringComparer.Ordinal).ToList();
             // Plemie uznajemy za obecne w grze, gdy widac co najmniej 3 rozne karty z puli.
             // Plemiona: najpierw te widziane w ofercie karczmy (pewne od pierwszej tury),

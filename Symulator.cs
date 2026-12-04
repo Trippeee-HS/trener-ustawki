@@ -31,6 +31,7 @@ namespace TrenerUstawki
         public int NaszPoziom, IchPoziom, NaszeZycie, IchZycie;
         public int Ataki;           // liczba atakow w walce (do oszacowania dlugosci animacji)
         public int LimitObrazen;    // limit obrazen bohatera we wczesnych turach (0 = brak)
+        public int StaraPlansza;    // przed walka: ile tur temu widzielismy plansze rywala
         public List<StronnikSym> Nasi = new List<StronnikSym>();
         public List<StronnikSym> Ich = new List<StronnikSym>();
 

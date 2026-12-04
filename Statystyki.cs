@@ -37,18 +37,23 @@ namespace TrenerUstawki
                    "%;background:" + kolor + "'></div></div>";
         }
 
+        private static int _granica = 4, _maks = 8;   // gora tabeli: top 4 z 8 (w duo: top 2 z 4)
+
         private static string KolorMiejsca(int m)
         {
             if (m == 1) return "#e8c04a";
-            if (m <= 4) return "#5fbf6f";
+            if (m <= _granica) return "#5fbf6f";
             return "#d9645a";
         }
 
-        public static string Html(List<WpisHistorii> gry)
+        public static string Html(List<WpisHistorii> gry, string tytul, string link)
         {
             var sb = new StringBuilder();
             int n = gry.Count;
-            int top4 = gry.Count(g => g.Miejsce <= 4);
+            bool duo = gry.Count > 0 && gry.All(g => g.Tryb == "duo");
+            _granica = duo ? 2 : 4;
+            _maks = duo ? 4 : 8;
+            int top4 = gry.Count(g => g.Miejsce <= _granica);
             int wygrane = gry.Count(g => g.Miejsce == 1);
 
             sb.Append(@"<!DOCTYPE html><html lang='pl'><head><meta charset='utf-8'>
@@ -73,12 +78,14 @@ td{padding:6px 8px;border-bottom:1px solid #24242f}
 .uwaga{color:#aab;font-size:13px}
 </style></head><body>");
 
-            sb.Append("<h1>Trener Ustawki – statystyki</h1>");
+            sb.Append("<h1>" + H(tytul) + "</h1>");
+            if (!string.IsNullOrEmpty(link))
+                sb.Append(link);
             sb.Append("<div class='pod'>Gier w historii: " + n + ". Ostatnia: " + H(gry.Last().Data) + "</div>");
 
             sb.Append("<div class='kafle'>");
             sb.Append("<div class='kafel'><b>" + Sr(gry.Select(g => g.Miejsce)) + "</b><span>średnie miejsce</span></div>");
-            sb.Append("<div class='kafel'><b>" + Proc(top4, n) + "</b><span>gier w top 4</span></div>");
+            sb.Append("<div class='kafel'><b>" + Proc(top4, n) + "</b><span>gier w top " + _granica + "</span></div>");
             sb.Append("<div class='kafel'><b>" + wygrane + "</b><span>wygranych (1. miejsce)</span></div>");
             sb.Append("<div class='kafel'><b>" + n + "</b><span>gier</span></div>");
             sb.Append("</div>");
@@ -87,10 +94,10 @@ td{padding:6px 8px;border-bottom:1px solid #24242f}
 
             // Ostatnie gry - wykres miejsc (wyzszy slupek = lepsze miejsce)
             var ostatnie = gry.Skip(Math.Max(0, n - 40)).ToList();
-            sb.Append("<h2>Ostatnie gry</h2><div class='uwaga'>Wyższy słupek = lepsze miejsce. Złoty = wygrana, zielony = top 4, czerwony = 5–8.</div><div class='miejsca'>");
+            sb.Append("<h2>Ostatnie gry</h2><div class='uwaga'>Wyższy słupek = lepsze miejsce. Złoty = wygrana, zielony = górna połowa, czerwony = dolna połowa.</div><div class='miejsca'>");
             foreach (var g in ostatnie)
             {
-                int h = (9 - g.Miejsce) * 14;
+                int h = (_maks + 1 - g.Miejsce) * (duo ? 28 : 14);
                 sb.Append("<div title='" + H(g.Data + " – " + g.Bohater + " – miejsce " + g.Miejsce) + "' style='height:" + h +
                           "px;background:" + KolorMiejsca(g.Miejsce) + "'></div>");
             }
@@ -99,9 +106,9 @@ td{padding:6px 8px;border-bottom:1px solid #24242f}
             // Tempo poziomow
             sb.Append("<h2>Tempo podnoszenia poziomu</h2>");
             sb.Append("<div class='uwaga'>Średnia tura, w której doszedłeś do danego poziomu. Plan Trenera: poziom 3 w turze 5, 4 w turze 7, 5 w turze 9, 6 w turze 11.</div>");
-            var dobre = gry.Where(g => g.Miejsce <= 4).ToList();
-            var slabe = gry.Where(g => g.Miejsce >= 5).ToList();
-            sb.Append("<table><tr><th>Poziom</th><th>Plan</th><th>Gry w top 4</th><th>Gry 5–8</th></tr>");
+            var dobre = gry.Where(g => g.Miejsce <= _granica).ToList();
+            var slabe = gry.Where(g => g.Miejsce > _granica).ToList();
+            sb.Append("<table><tr><th>Poziom</th><th>Plan</th><th>Gry w top " + _granica + "</th><th>Gry " + (_granica + 1) + "–" + _maks + "</th></tr>");
             int[] plan = { 0, 0, 2, 5, 7, 9, 11 };
             var wnioski = new List<string>();
             for (int p = 3; p <= 6; p++)
@@ -160,19 +167,20 @@ td{padding:6px 8px;border-bottom:1px solid #24242f}
                                Nazwa = g.Key,
                                N = g.Count(),
                                Srednie = g.Average(x => x.Miejsce),
-                               Top4 = g.Count(x => x.Miejsce <= 4),
+                               Top4 = g.Count(x => x.Miejsce <= _granica),
                                Wygrane = g.Count(x => x.Miejsce == 1)
                            })
                            .OrderByDescending(g => g.N).ThenBy(g => g.Srednie)
                            .Take(ile)
                            .ToList();
-            sb.Append("<table><tr><th></th><th>Gry</th><th>Średnie miejsce</th><th></th><th>Top 4</th><th>Wygrane</th></tr>");
+            sb.Append("<table><tr><th></th><th>Gry</th><th>Średnie miejsce</th><th></th><th>Top " + _granica + "</th><th>Wygrane</th></tr>");
             foreach (var g in grupy)
             {
                 // Pasek: im lepsze miejsce, tym dluzszy (8. miejsce = pusty)
-                string kolor = g.Srednie <= 3.5 ? "#5fbf6f" : g.Srednie <= 4.5 ? "#e8c04a" : "#d9645a";
+                double polowa = (_maks + 1) / 2.0;
+                string kolor = g.Srednie <= polowa - 1 ? "#5fbf6f" : g.Srednie <= polowa ? "#e8c04a" : "#d9645a";
                 sb.Append("<tr><td>" + H(g.Nazwa) + "</td><td>" + g.N + "</td><td>" + g.Srednie.ToString("0.0", PL) +
-                          "</td><td>" + Pasek(8 - g.Srednie, 7, kolor) + "</td><td>" + Proc(g.Top4, g.N) + "</td><td>" + g.Wygrane + "</td></tr>");
+                          "</td><td>" + Pasek(_maks - g.Srednie, _maks - 1, kolor) + "</td><td>" + Proc(g.Top4, g.N) + "</td><td>" + g.Wygrane + "</td></tr>");
             }
             sb.Append("</table>");
         }

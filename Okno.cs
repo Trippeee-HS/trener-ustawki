@@ -192,6 +192,7 @@ namespace TrenerUstawki
                 }
                 // W czasie animacji walki pokazujemy stan sprzed walki (bez spoilerow: zycie, koniec gry)
                 _widok = WalkaNaEkranie() && _stanPrzedWalka != null ? _stanPrzedWalka : _stan;
+                Bohaterowie.TrybDuo = _widok.Duo;
 
                 if ((DateTime.Now - _ostatniaMinuta).TotalSeconds > 60)
                 {
@@ -532,7 +533,12 @@ namespace TrenerUstawki
             var sr = new double[5];
             for (int i = 0; i < 5; i++)
                 sr[i] = wyniki.Average(r => r[i]);
-            // Poprawka z nauki na prawdziwych wynikach: symulator bywa zbyt pewny siebie
+            return Kalibruj(sr);
+        }
+
+        // Poprawka z nauki na prawdziwych wynikach: symulator bywa zbyt pewny siebie
+        private static double[] Kalibruj(double[] sr)
+        {
             double w2 = Walki.Wygrana(sr[0]);
             double reszta = sr[1] + sr[2];
             double t2 = reszta > 0 ? sr[1] / reszta * (1 - w2) : 0;
@@ -542,11 +548,57 @@ namespace TrenerUstawki
             return new[] { w2, t2, l2, e2, r2 };
         }
 
+        private string _kluczPrzed;
+        private double[] _wynikPrzed;
+
+        // Szanse przed walka (w karczmie): nasza plansza teraz vs ostatnia znana plansza nastepnego rywala
+        private double[] WynikPrzedWalka(StanGry s)
+        {
+            var m = s.PrzedWalka;
+            if (m == null || m.Nasi.Count == 0 || m.Ich.Count == 0)
+                return null;
+            var sb = new StringBuilder();
+            sb.Append(m.Rywal).Append('|').Append(m.NaszPoziom).Append('|').Append(m.NaszeZycie).Append('|').Append(m.IchZycie).Append('|').Append(m.LimitObrazen).Append('|');
+            foreach (var x in m.Nasi.Concat(m.Ich))
+                sb.Append(x.Atak).Append(',').Append(x.Zdrowie).Append(',').Append(x.Pozycja).Append(x.Tarcza ? "t" : "").Append(x.Prowokacja ? "p" : "")
+                  .Append(x.Odrodzenie ? "o" : "").Append(x.Jad ? "j" : "").Append(x.Szal ? "s" : "").Append(';');
+            string klucz = sb.ToString();
+            if (klucz != _kluczPrzed)
+            {
+                _kluczPrzed = klucz;
+                _wynikPrzed = Kalibruj(Symulator.Licz(m, 1500));
+            }
+            return _wynikPrzed;
+        }
+
+        private List<Wiersz> WierszePrzedWalka(StanGry s, bool eliminacja)
+        {
+            var w = new List<Wiersz>();
+            if (s.Walka || WalkaNaEkranie())
+                return w;
+            var r = WynikPrzedWalka(s);
+            if (r == null)
+                return w;
+            Wiersz linia;
+            if (!eliminacja)
+            {
+                w.Add(new Wiersz("Następna walka: " + s.PrzedWalka.Rywal +
+                                 (s.PrzedWalka.StaraPlansza > 1 ? " (plansza sprzed " + s.PrzedWalka.StaraPlansza + " tur)" : ""), Szary, false) { Rozmiar = 12 });
+                linia = new Wiersz("Wygrana " + Proc(r[0]) + "   Remis " + Proc(r[1]) + "   Porażka " + Proc(r[2]), r[0] >= r[2] ? Zielony : Pomaranczowy, true);
+            }
+            else
+                linia = new Wiersz("Eliminacja " + Proc(r[3]) + (r[4] > 0.005 ? "   Ryzyko " + Proc(r[4]) : ""),
+                                   r[4] > 0.005 ? Czerwony : r[3] >= 0.5 ? Zielony : Bialy, true);
+            linia.Rozmiar = 15;
+            w.Add(linia);
+            return w;
+        }
+
         private List<Wiersz> WierszeWalki(StanGry s)
         {
             var w = new List<Wiersz>();
             if (!BitwyAktualne(s))
-                return w;
+                return WierszePrzedWalka(s, false);
             var r = SredniWynik();
             if (r == null)
                 return w;
@@ -562,7 +614,7 @@ namespace TrenerUstawki
         {
             var w = new List<Wiersz>();
             if (!BitwyAktualne(s))
-                return w;
+                return WierszePrzedWalka(s, true);
             var r = SredniWynik();
             if (r == null)
                 return w;
@@ -695,7 +747,7 @@ namespace TrenerUstawki
 
         private void RysujWyborBohatera(StanGry s, List<Tuple<string, Brush, bool>> linie)
         {
-            string klucz = string.Join("|", s.OpcjeBohatera.Select(o => o.Value).ToArray()) + "|" + Bohaterowie.MamDane;
+            string klucz = string.Join("|", s.OpcjeBohatera.Select(o => o.Value).ToArray()) + "|" + Bohaterowie.MamDane + "|" + s.Duo;
             if (klucz == _kluczOpcji && _liniePanelu != null)
             {
                 linie.AddRange(_liniePanelu);
@@ -727,7 +779,7 @@ namespace TrenerUstawki
                 }
                 else
                 {
-                    Brush kolor = nr == 1 ? Zielony : o.Stat.SrednieMiejsce <= 4.2 ? Bialy : Pomaranczowy;
+                    Brush kolor = nr == 1 ? Zielony : o.Stat.SrednieMiejsce <= (s.Duo ? 2.3 : 4.2) ? Bialy : Pomaranczowy;
                     nowe.Add(L(nr + ". " + o.Nazwa + "  -  śr. miejsce " +
                                o.Stat.SrednieMiejsce.ToString("0.00", CultureInfo.GetCultureInfo("pl-PL")), kolor, true));
                     var lepsze = o.Stat.WplywPlemion.Where(k => k.Value < 0).OrderBy(k => k.Value).Take(3).Select(k => k.Key).ToList();
@@ -744,7 +796,7 @@ namespace TrenerUstawki
             }
 
             nowe.Add(L("", Bialy, false));
-            nowe.Add(L("Porównaj plemiona z banerem gry. Dane: Firestone, ostatni patch" +
+            nowe.Add(L("Porównaj plemiona z banerem gry. Dane: Firestone" + (s.Duo ? " (duo)" : "") + ", ostatni patch" +
                        (Bohaterowie.Aktualnosc != null ? " (" + Bohaterowie.Aktualnosc + ")" : "") + ".", Szary, false));
 
             _kluczOpcji = klucz;
@@ -1004,8 +1056,18 @@ namespace TrenerUstawki
                     return;
                 }
                 Directory.CreateDirectory(Pliki.Folder);
-                File.WriteAllText(Pliki.Statystyki, Statystyki.Html(gry), new UTF8Encoding(true));
-                Process.Start(new ProcessStartInfo(Pliki.Statystyki) { UseShellExecute = true });
+                // Osobne strony dla zwyklej Ustawki i duo (miejsca w duo sa 1-4)
+                var solo = gry.Where(g => g.Tryb != "duo").ToList();
+                var duo = gry.Where(g => g.Tryb == "duo").ToList();
+                string plikDuo = Path.Combine(Pliki.Folder, "statystyki_duo.html");
+                string styl = "style='display:inline-block;margin:6px 0 14px;color:#e8c04a'";
+                if (solo.Count > 0)
+                    File.WriteAllText(Pliki.Statystyki, Statystyki.Html(solo, "Ustawka – statystyki",
+                        duo.Count > 0 ? "<a " + styl + " href='statystyki_duo.html'>→ Statystyki duo (" + duo.Count + " gier)</a>" : null), new UTF8Encoding(true));
+                if (duo.Count > 0)
+                    File.WriteAllText(plikDuo, Statystyki.Html(duo, "Ustawka duo – statystyki",
+                        solo.Count > 0 ? "<a " + styl + " href='statystyki.html'>→ Statystyki zwykłej Ustawki (" + solo.Count + " gier)</a>" : null), new UTF8Encoding(true));
+                Process.Start(new ProcessStartInfo(solo.Count > 0 ? Pliki.Statystyki : plikDuo) { UseShellExecute = true });
             }
             catch (Exception ex)
             {

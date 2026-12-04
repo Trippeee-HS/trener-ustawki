@@ -77,7 +77,7 @@ namespace TrenerUstawki
             }
             Topmost = true;
 
-            string klucz = string.Join("|", opcje.Select(o => o.Value).ToArray()) + "|" + Bohaterowie.MamDane + "|" + gra.Height;
+            string klucz = string.Join("|", opcje.Select(o => o.Value).ToArray()) + "|" + Bohaterowie.MamDane + "|" + Bohaterowie.TrybDuo + "|" + gra.Height;
             if (klucz == _klucz)
                 return;
             _klucz = klucz;
@@ -112,7 +112,7 @@ namespace TrenerUstawki
                 else
                 {
                     int miejsce = kolejnosc.IndexOf(i) + 1;
-                    Brush kolor = miejsce == 1 ? Zielony : s.SrednieMiejsce <= 4.2 ? Bialy : Pomaranczowy;
+                    Brush kolor = miejsce == 1 ? Zielony : s.SrednieMiejsce <= (Bohaterowie.TrybDuo ? 2.3 : 4.2) ? Bialy : Pomaranczowy;
                     panel.Children.Add(Tekst("#" + miejsce + "   śr. miejsce " + s.SrednieMiejsce.ToString("0.00", pl), kolor, czcionka * 1.15, true));
                     var lepsze = s.WplywPlemion.Where(k => k.Value < 0).OrderBy(k => k.Value).Take(3)
                                   .Select(k => OknoTrenera.Nazwa(k.Key)).ToArray();
