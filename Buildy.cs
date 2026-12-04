@@ -388,24 +388,22 @@ namespace TrenerUstawki
                 if (b.Plemie != null && !plemiona.Contains(b.Plemie))
                     continue;
                 var kluczowe = b.Kluczowe.ToList();
-                // Kluczowa karta z plemienia, ktorego nie ma w grze, wyklucza build
-                bool niemozliwy = false;
+                // Build odpada dopiero, gdy wiekszosc kluczowych kart jest niedostepna w tej grze.
+                // (Pojedyncza karta bywa zamienna, a dane o puli karty - np. Brann - nie zawsze oznaczaja plemie.)
                 if (znamPlemiona)
                 {
+                    int niedostepne = 0;
                     foreach (var k in kluczowe)
                     {
                         if (s.KartyWPuli.Contains(k.Id))
                             continue;
                         var pk = Karty.Plemiona(k.Id);
                         if (pk != null && pk.Length > 0 && !pk.Any(p => plemiona.Contains(p)))
-                        {
-                            niemozliwy = true;
-                            break;
-                        }
+                            niedostepne++;
                     }
+                    if (niedostepne * 2 > kluczowe.Count)
+                        continue;
                 }
-                if (niemozliwy)
-                    continue;
                 var pod = new Podpowiedz { Build = b, Wszystkich = kluczowe.Count };
                 foreach (var k in kluczowe)
                 {

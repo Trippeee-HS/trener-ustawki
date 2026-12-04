@@ -227,9 +227,13 @@ namespace TrenerUstawki
             Match m;
 
             // Pierwszy atak w walce: zapamietaj plansze obu stron (po efektach z poczatku walki)
-            if (_rywal != null && tresc.StartsWith("BLOCK_START BlockType=ATTACK", StringComparison.Ordinal)
-                && (_migawka == null || _migawka.Walka != _walka))
-                ZrobMigawke();
+            if (_rywal != null && tresc.StartsWith("BLOCK_START BlockType=ATTACK", StringComparison.Ordinal))
+            {
+                if (_migawka == null || _migawka.Walka != _walka)
+                    ZrobMigawke();
+                if (_migawka != null && _migawka.Walka == _walka)
+                    _migawka.Ataki++;
+            }
 
             m = ReTagChange.Match(tresc);
             if (m.Success)

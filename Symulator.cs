@@ -29,6 +29,7 @@ namespace TrenerUstawki
         public int Wynik = -1;      // po walce: 0 wygrana, 1 remis, 2 porazka; -1 nieznany
         public string NaszBohater;  // kto walczy po naszej stronie (w duo moze to byc partner)
         public int NaszPoziom, IchPoziom, NaszeZycie, IchZycie;
+        public int Ataki;           // liczba atakow w walce (do oszacowania dlugosci animacji)
         public List<StronnikSym> Nasi = new List<StronnikSym>();
         public List<StronnikSym> Ich = new List<StronnikSym>();
 

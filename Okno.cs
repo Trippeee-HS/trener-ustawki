@@ -34,6 +34,8 @@ namespace TrenerUstawki
         private Notatki _notatki = new Notatki();
         private DateTime _notatkiMtime = DateTime.MinValue;
         private StanGry _stan = new StanGry();
+        private StanGry _widok = new StanGry();          // to, co pokazujemy (w czasie walki: stan sprzed niej)
+        private StanGry _stanPrzedWalka;
         private int _wersja = -1;
         private string _ostatniWidok;
         private double _dodatkowaSkala;
@@ -183,7 +185,12 @@ namespace TrenerUstawki
                 WczytajNotatki(false);
                 var nowy = _czytnik.Pobierz(ref _wersja);
                 if (nowy != null)
+                {
+                    NowaWalka(nowy);
                     _stan = nowy;
+                }
+                // W czasie animacji walki pokazujemy stan sprzed walki (bez spoilerow: zycie, koniec gry)
+                _widok = WalkaNaEkranie() && _stanPrzedWalka != null ? _stanPrzedWalka : _stan;
 
                 if ((DateTime.Now - _ostatniaMinuta).TotalSeconds > 60)
                 {
@@ -195,9 +202,9 @@ namespace TrenerUstawki
                 }
 
                 bool hsNaWierzchu = HearthstoneNaWierzchu();
-                _strzalka.Aktualizuj(_notatki.Strzalka && hsNaWierzchu && SugerujUlepszenie(_stan));
-                _etykiety.Aktualizuj(hsNaWierzchu && _stan.WUstawce && _stan.Tura <= 0 && !_stan.Zakonczona && _stan.OpcjeWKolejnosci
-                                     ? _stan.OpcjeBohatera : null);
+                _strzalka.Aktualizuj(_notatki.Strzalka && hsNaWierzchu && !WalkaNaEkranie() && SugerujUlepszenie(_widok));
+                _etykiety.Aktualizuj(hsNaWierzchu && _widok.WUstawce && _widok.Tura <= 0 && !_widok.Zakonczona && _widok.OpcjeWKolejnosci
+                                     ? _widok.OpcjeBohatera : null);
 
                 double sk = Math.Max(0.4, _notatki.Skala + _dodatkowaSkala);
                 _skala.ScaleX = sk;
@@ -212,7 +219,7 @@ namespace TrenerUstawki
                 if (_wybranyBuild != null && _stan.StartGry != _graWyboru)
                     _wybranyBuild = null;
                 Build wybrany = _wybranyBuild == null ? null : Buildy.Wszystkie.FirstOrDefault(b => b.Id == _wybranyBuild);
-                _znaczniki.Aktualizuj(hsNaWierzchu && _stan.WUstawce && !_stan.Walka && !_stan.Zakonczona && _stan.Tura > 0
+                _znaczniki.Aktualizuj(hsNaWierzchu && !WalkaNaEkranie() && _stan.WUstawce && !_stan.Walka && !_stan.Zakonczona && _stan.Tura > 0
                                       ? _stan.Karczma : null, wybrany, _notatki);
 
                 if (!widoczny)
@@ -229,9 +236,9 @@ namespace TrenerUstawki
                 Topmost = true;
 
                 Rysuj();
-                bool wGrze = _stan.WUstawce && _stan.Tura > 0 && !_stan.Zakonczona;
-                _panelBuildy.Pokaz(wGrze ? WierszeBuildow(_stan, wybrany) : null, sk);
-                _panelLobby.Pokaz(wGrze ? WierszeLobby(_stan) : null, sk);
+                bool wGrze = _widok.WUstawce && _widok.Tura > 0 && !_widok.Zakonczona;
+                _panelBuildy.Pokaz(wGrze ? WierszeBuildow(_widok, wybrany) : null, sk);
+                _panelLobby.Pokaz(wGrze ? WierszeLobby(_widok) : null, sk);
                 _panelWalka.Pokaz(wGrze && _notatki.SymulatorWalki ? WierszeWalki(_stan) : null, sk);
                 _panelEliminacja.Pokaz(wGrze && _notatki.SymulatorWalki ? WierszeEliminacji(_stan) : null, sk);
             }
@@ -258,7 +265,7 @@ namespace TrenerUstawki
         private void Rysuj()
         {
             var linie = new List<Tuple<string, Brush, bool>>();
-            var s = _stan;
+            var s = _widok;
 
             if (s.WUstawce && s.Tura <= 0 && s.OpcjeBohatera.Count > 0 && !s.Zakonczona)
             {
@@ -490,24 +497,52 @@ namespace TrenerUstawki
         private int _zlotoPrzyBitwie;
         private List<double[]> _wynikiBitew;
 
-        private bool BitwyAktualne(StanGry s)
+        private DateTime _walkaDo = DateTime.MinValue;
+
+        // Hearthstone zapisuje cala walke (i jej skutki) w logu od razu, zanim zacznie sie animacja.
+        // Gdy pojawia sie nowa walka, zapamietujemy stan sprzed niej i szacujemy dlugosc animacji.
+        private void NowaWalka(StanGry nowy)
         {
-            if (s.Bitwy == null || s.Bitwy.Count == 0)
-                return false;
-            int runda = s.Bitwy[0].Tura * 100 + s.Bitwy.Count;
-            if (runda != _rundaBitew)
+            if (nowy.Bitwy == null || nowy.Bitwy.Count == 0)
+                return;
+            int runda = nowy.Bitwy[0].Tura * 100 + nowy.Bitwy.Count;
+            if (runda == _rundaBitew)
             {
-                _rundaBitew = runda;
-                _bitwyOd = DateTime.Now;
-                _zlotoPrzyBitwie = s.Zloto;
-                _wynikiBitew = s.Bitwy.Select(b => b.Nasi.Count > 0 && b.Ich.Count > 0 ? Symulator.Licz(b, 2000) : null).ToList();
+                // Dalsze walki tej samej rundy mogly dojsc pozniej - wydluz czas, jesli trzeba
+                return;
             }
-            if ((DateTime.Now - _bitwyOd).TotalSeconds > 45)
+            bool trwala = WalkaNaEkranie();
+            _rundaBitew = runda;
+            if (!trwala)
+            {
+                _bitwyOd = DateTime.Now;
+                _stanPrzedWalka = _stan != null && _stan.WUstawce && !_stan.Zakonczona ? _stan : null;
+                _zlotoPrzyBitwie = nowy.Zloto;
+            }
+            _wynikiBitew = nowy.Bitwy.Select(b => b.Nasi.Count > 0 && b.Ich.Count > 0 ? Symulator.Licz(b, 2000) : null).ToList();
+            // Ok. 1,3 s na atak + wejscie i zakonczenie animacji
+            int ataki = nowy.Bitwy.Sum(b => b.Ataki);
+            double sekundy = Math.Max(10, Math.Min(90, 7 + 1.3 * ataki));
+            _walkaDo = _bitwyOd.AddSeconds(sekundy);
+        }
+
+        // Czy animacja walki prawdopodobnie jeszcze trwa
+        private bool WalkaNaEkranie()
+        {
+            if (DateTime.Now >= _walkaDo)
                 return false;
             // Zakup w nastepnej turze (mniej zlota) = walka juz sie skonczyla
-            if ((DateTime.Now - _bitwyOd).TotalSeconds > 3 && s.Zloto >= 0 && s.Zloto < _zlotoPrzyBitwie)
+            if ((DateTime.Now - _bitwyOd).TotalSeconds > 3 && _stan != null && _stan.Zloto >= 0 && _stan.Zloto < _zlotoPrzyBitwie)
+            {
+                _walkaDo = DateTime.Now;
                 return false;
+            }
             return true;
+        }
+
+        private bool BitwyAktualne(StanGry s)
+        {
+            return s.Bitwy != null && s.Bitwy.Count > 0 && _wynikiBitew != null && WalkaNaEkranie();
         }
 
         private static string Proc(double x)
