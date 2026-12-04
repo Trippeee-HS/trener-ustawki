@@ -53,6 +53,8 @@ namespace TrenerUstawki
         private static readonly Brush Niebieski = new SolidColorBrush(Color.FromRgb(130, 190, 255));
 
         private readonly OknoStrzalki _strzalka = new OknoStrzalki();
+        private readonly OknoEtykiet _etykiety = new OknoEtykiet();
+        private int _powiadomionoOWersji;
         private readonly bool _zaktualizowano;
         private DateTime _ostatniaMinuta = DateTime.MinValue;
         private string _kluczOpcji;
@@ -131,6 +133,7 @@ namespace TrenerUstawki
                     _ikona.Dispose();
                 }
                 _strzalka.Close();
+                _etykiety.Close();
             };
         }
 
@@ -164,12 +167,13 @@ namespace TrenerUstawki
                     _ostatniaMinuta = DateTime.Now;
                     Bohaterowie.Odswiez();
                     Aktualizacje.Sprawdz(false);
-                    if (_ikonaAktualizacja != null)
-                        _ikonaAktualizacja.Text = Aktualizacje.Stan ?? ("Sprawdź aktualizacje (wersja " + Aktualizacje.Wersja + ")");
+                    PowiadomOAktualizacji();
                 }
 
                 bool hsNaWierzchu = HearthstoneNaWierzchu();
                 _strzalka.Aktualizuj(_notatki.Strzalka && hsNaWierzchu && SugerujUlepszenie(_stan));
+                _etykiety.Aktualizuj(hsNaWierzchu && _stan.WUstawce && _stan.Tura <= 0 && !_stan.Zakonczona && _stan.OpcjeWKolejnosci
+                                     ? _stan.OpcjeBohatera : null);
 
                 double sk = Math.Max(0.4, _notatki.Skala + _dodatkowaSkala);
                 _skala.ScaleX = sk;
@@ -232,6 +236,12 @@ namespace TrenerUstawki
             else
             {
                 RysujGre(s, linie);
+            }
+
+            if (Aktualizacje.DostepnaWersja > Aktualizacje.Wersja)
+            {
+                linie.Insert(0, L("", Bialy, false));
+                linie.Insert(0, L("Nowa wersja Trenera (" + Aktualizacje.DostepnaWersja + "): ikona przy zegarze -> \"Zaktualizuj teraz\" (restart). Albo zaktualizuje się sam po wyjściu z gry.", Pomaranczowy, false));
             }
 
             string klucz = string.Join("\n", linie.Select(x => x.Item1).ToArray()) + _skala.ScaleX;
@@ -340,6 +350,24 @@ namespace TrenerUstawki
         private static Tuple<string, Brush, bool> L(string t, Brush b, bool pogrubiony)
         {
             return Tuple.Create(t, b, pogrubiony);
+        }
+
+        private void PowiadomOAktualizacji()
+        {
+            int nowa = Aktualizacje.DostepnaWersja;
+            if (_ikonaAktualizacja != null)
+                _ikonaAktualizacja.Text = nowa > Aktualizacje.Wersja
+                    ? "Zaktualizuj teraz do wersji " + nowa + " (restart Trenera)"
+                    : "Sprawdź aktualizacje (wersja " + Aktualizacje.Wersja + ")";
+            if (nowa > Aktualizacje.Wersja && nowa != _powiadomionoOWersji && _ikona != null)
+            {
+                _powiadomionoOWersji = nowa;
+                _ikona.ShowBalloonTip(10000, "Nowa wersja Trenera Ustawki (" + nowa + ")",
+                    "Kliknij tutaj, żeby zaktualizować teraz - Trener zrestartuje się za kilka sekund. " +
+                    "Możesz też poczekać: zaktualizuje się sam po zamknięciu Hearthstone.",
+                    System.Windows.Forms.ToolTipIcon.Info);
+                _ostatniWidok = null;
+            }
         }
 
         // Strzalka: jestes za planem, stac Cie na ulepszenie i nie masz malo zycia
@@ -569,7 +597,8 @@ namespace TrenerUstawki
                 _ikonaAktualizacja.Click += delegate
                 {
                     Aktualizacje.Sprawdz(true);
-                    _ikonaAktualizacja.Text = Aktualizacje.Stan ?? "Sprawdzam...";
+                    _ikonaAktualizacja.Text = Aktualizacje.DostepnaWersja > Aktualizacje.Wersja
+                        ? "Instaluję wersję " + Aktualizacje.DostepnaWersja + "..." : "Sprawdzam...";
                 };
                 menu.Items.Add(_ikonaAktualizacja);
 
@@ -592,6 +621,12 @@ namespace TrenerUstawki
                     Visible = true
                 };
                 _ikona.DoubleClick += delegate { PokazNaChwile(); };
+                // Klikniecie w powiadomienie o nowej wersji = aktualizuj teraz
+                _ikona.BalloonTipClicked += delegate
+                {
+                    if (Aktualizacje.DostepnaWersja > Aktualizacje.Wersja)
+                        Aktualizacje.Sprawdz(true);
+                };
 
                 bool logi = LogiHearthstone.Wlacz();
                 if (logi)

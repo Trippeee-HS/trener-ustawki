@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 5;
+        public const int Wersja = 6;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -54,7 +54,7 @@ namespace TrenerUstawki
                     Instaluj();
                 return;
             }
-            if (!wymus && (DateTime.Now - _ostatnieSprawdzenie).TotalHours < 6)
+            if (!wymus && (DateTime.Now - _ostatnieSprawdzenie).TotalHours < 1)
                 return;
             _ostatnieSprawdzenie = DateTime.Now;
             _trwa = true;
@@ -69,7 +69,7 @@ namespace TrenerUstawki
                     {
                         _plikiDoPobrania = linie.Skip(1).ToList();
                         DostepnaWersja = v;
-                        Stan = v > Wersja ? "Nowa wersja " + v + " - zainstaluje się po zamknięciu Hearthstone" : null;
+                        Stan = v > Wersja ? "Nowa wersja " + v : null;
                     }
                 }
                 catch (Exception ex)

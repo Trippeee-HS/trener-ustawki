@@ -23,7 +23,7 @@ namespace TrenerUstawki
         private struct POINT { public int X, Y; }
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-        private static extern IntPtr FindWindow(string klasa, string tytul);
+        public static extern IntPtr FindWindow(string klasa, string tytul);
         [DllImport("user32.dll")]
         private static extern bool GetClientRect(IntPtr hWnd, out RECT r);
         [DllImport("user32.dll")]
@@ -126,7 +126,7 @@ namespace TrenerUstawki
         }
 
         // Prostokat obszaru gry w jednostkach WPF; false, gdy Hearthstone nie dziala
-        private bool ObszarGry(out Rect r)
+        public static bool ObszarGry(Visual v, out Rect r)
         {
             r = Rect.Empty;
             IntPtr h = FindWindow(null, "Hearthstone");
@@ -136,7 +136,7 @@ namespace TrenerUstawki
             var p = new POINT();
             if (!ClientToScreen(h, ref p)) return false;
             double sx = 1, sy = 1;
-            var src = PresentationSource.FromVisual(this);
+            var src = PresentationSource.FromVisual(v);
             if (src != null && src.CompositionTarget != null)
             {
                 sx = src.CompositionTarget.TransformFromDevice.M11;
@@ -152,7 +152,7 @@ namespace TrenerUstawki
             if (_kalibracja)
                 return;
             Rect gra;
-            if (!pokaz || !ObszarGry(out gra))
+            if (!pokaz || !ObszarGry(this, out gra))
             {
                 if (IsVisible) Hide();
                 return;
@@ -175,7 +175,7 @@ namespace TrenerUstawki
             _podpis.Text = "Przeciągnij strzałkę tak, żeby czubek wskazywał przycisk ulepszenia karczmy.\nPotem kliknij na niej PRAWYM przyciskiem, żeby zapisać.";
             _podpis.Visibility = Visibility.Visible;
             Rect gra;
-            bool jestGra = ObszarGry(out gra);
+            bool jestGra = ObszarGry(this, out gra);
             if (!jestGra)
                 gra = new Rect(SystemParameters.WorkArea.Left, SystemParameters.WorkArea.Top,
                                SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
@@ -189,7 +189,7 @@ namespace TrenerUstawki
         private void ZakonczKalibracje(bool zapisz)
         {
             Rect gra;
-            if (zapisz && ObszarGry(out gra) && gra.Height > 0)
+            if (zapisz && ObszarGry(this, out gra) && gra.Height > 0)
             {
                 double tx = Left + Width / 2;
                 double ty = Top + Height;

@@ -37,6 +37,7 @@ namespace TrenerUstawki
         public List<Rywal> Rywale = new List<Rywal>();
         public Dictionary<int, int> TuraPoziomu = new Dictionary<int, int>();
         public List<KeyValuePair<string, string>> OpcjeBohatera = new List<KeyValuePair<string, string>>(); // nazwa, CardID
+        public bool OpcjeWKolejnosci;   // true = od lewej do prawej, jak na ekranie
 
         public string GlownePlemie
         {
@@ -484,6 +485,7 @@ namespace TrenerUstawki
             var idOpcji = bohaterowieWRece.Count > 0
                 ? bohaterowieWRece.OrderBy(x => x.Value).Select(x => x.Key).ToList()
                 : _opcjeBohatera;
+            s.OpcjeWKolejnosci = bohaterowieWRece.Count > 0;
             foreach (var id in idOpcji)
             {
                 string k;
