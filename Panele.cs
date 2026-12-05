@@ -276,12 +276,14 @@ namespace TrenerUstawki
 
         public const double Szerokosc = 236;
 
-        public static FrameworkElement Karta(string id, string nazwa, int poziom, bool mam, bool wKarczmie, bool kluczowa)
+        // para = masz 2 kopie: karta podswietlona i znaczek "×2", bo warto szukac trzeciej
+        public static FrameworkElement Karta(string id, string nazwa, int poziom, bool mam, bool wKarczmie, bool kluczowa, bool para)
         {
+            bool przygas = mam && !para;
             var siatka = new Grid { Height = 28, Width = Szerokosc, Margin = new Thickness(0, 1, 0, 1) };
             var tlo = Obraz("https://art.hearthstonejson.com/v1/tiles/" + id + ".png");
             if (tlo != null)
-                siatka.Children.Add(new Image { Source = tlo, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Right, Width = 150, Opacity = mam ? 0.45 : 1 });
+                siatka.Children.Add(new Image { Source = tlo, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Right, Width = 150, Opacity = przygas ? 0.45 : 1 });
             // Przyciemnienie z lewej, zeby napis byl czytelny
             var gradient = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
             gradient.GradientStops.Add(new GradientStop(Color.FromArgb(255, 22, 22, 30), 0));
@@ -303,7 +305,7 @@ namespace TrenerUstawki
             });
             rzad.Children.Add(new TextBlock
             {
-                Text = nazwa, Foreground = mam ? Brushes.Gray : Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 12.5, FontFamily = Styl.Tekstowa,
+                Text = nazwa, Foreground = przygas ? Brushes.Gray : Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 12.5, FontFamily = Styl.Tekstowa,
                 VerticalAlignment = VerticalAlignment.Center, MaxWidth = mam || wKarczmie ? 125 : 190, TextTrimming = TextTrimming.CharacterEllipsis,
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 4, ShadowDepth = 1, Opacity = 1 }
             });
@@ -313,12 +315,12 @@ namespace TrenerUstawki
                 siatka.Children.Add(new Border
                 {
                     HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0),
-                    Background = wKarczmie ? Zielony : new SolidColorBrush(Color.FromArgb(200, 30, 30, 40)),
+                    Background = wKarczmie ? Zielony : para ? Styl.Niebieski : new SolidColorBrush(Color.FromArgb(200, 30, 30, 40)),
                     CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 1, 5, 1),
                     Child = new TextBlock
                     {
-                        Text = wKarczmie ? "KARCZMA" : "✓ masz", FontSize = 10, FontFamily = Styl.Tekstowa, FontWeight = FontWeights.Bold,
-                        Foreground = wKarczmie ? Brushes.Black : Zielony
+                        Text = wKarczmie ? "KARCZMA" : para ? "×2 szukaj 3." : "✓ masz", FontSize = 10, FontFamily = Styl.Tekstowa, FontWeight = FontWeights.Bold,
+                        Foreground = wKarczmie || para ? Brushes.Black : Zielony
                     }
                 });
             return new Border

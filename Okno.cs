@@ -342,6 +342,8 @@ namespace TrenerUstawki
                     for (int i = 0; i < n; i++) { et[i] = cz[2 * i]; wa[i] = cz[2 * i + 1]; }
                     if (n >= 2) ko[1] = ZycieKolor(wa[1]);
                     if (n >= 3) ko[2] = Zloty;
+                    int zl, ul;
+                    if (n >= 4) ko[3] = int.TryParse(wa[2], out zl) && int.TryParse(wa[3], out ul) && zl >= ul ? Zielony : Szary;
                     _tresc.Children.Add(Styl.Statystyki(et, wa, ko));
                 }
                 else if (ReferenceEquals(l.Item2, Zloty) && l.Item3 && t.StartsWith("TRENER USTAWKI", StringComparison.Ordinal))
@@ -380,7 +382,8 @@ namespace TrenerUstawki
             int poziom = Math.Max(1, s.Poziom);
             linie.Add(L("TRENER USTAWKI  -  tura " + s.Tura + (s.Walka ? " · walka" : ""), Zloty, true));
             linie.Add(L(ZnakStat + "Poziom|" + poziom + "|Życie|" + (s.ZnamZycie ? s.Zycie.ToString() : "?") +
-                        "|Złoto|" + (!s.Walka && s.Zloto >= 0 ? s.Zloto.ToString() : "–"), Bialy, false));
+                        "|Złoto|" + (!s.Walka && s.Zloto >= 0 ? s.Zloto.ToString() : "–") +
+                        (!s.Walka && s.KosztUlepszenia >= 0 && poziom < 6 ? "|Ulepsz.|" + s.KosztUlepszenia : ""), Bialy, false));
 
             // Rada o poziomie + zloto
             Brush kolor;
@@ -583,9 +586,10 @@ namespace TrenerUstawki
                         bool ma = s.MojeKarty.Contains(k.Id);
                         bool wKarczmie = s.Karczma.Any(x => x.Value == k.Id);
                         bool kluczowa = rola == "CORE";
+                        bool para = ma && s.Pary.Any(p => p.Key == kk.Nazwa);
                         int poziom = Karty.Poziom(k.Id);
-                        var wk = new Wiersz("K|" + k.Id + "|" + ma + "|" + wKarczmie + "|" + poziom, Bialy, false);
-                        wk.Element = () => Kafelki.Karta(kk.Id, kk.Nazwa, poziom, ma, wKarczmie, kluczowa);
+                        var wk = new Wiersz("K|" + k.Id + "|" + ma + "|" + wKarczmie + "|" + poziom + "|" + para, Bialy, false);
+                        wk.Element = () => Kafelki.Karta(kk.Id, kk.Nazwa, poziom, ma, wKarczmie, kluczowa, para);
                         wk.KartaId = k.Id;
                         w.Add(wk);
                     }
@@ -817,6 +821,7 @@ namespace TrenerUstawki
             var w = new List<Wiersz>();
             double[] r;
             string podpowiedz = null;
+            bool stara = false;
             if (!BitwyAktualne(s))
             {
                 if (s.Walka || WalkaNaEkranie())
@@ -824,8 +829,11 @@ namespace TrenerUstawki
                 r = WynikPrzedWalka(s);
                 if (r == null)
                     return w;
+                stara = s.PrzedWalka.StaraPlansza > 2;
                 w.Add(new Wiersz("Następna walka: " + s.PrzedWalka.Rywal +
                                  (s.PrzedWalka.StaraPlansza > 1 ? " (plansza sprzed " + s.PrzedWalka.StaraPlansza + " tur)" : ""), Szary, false) { Rozmiar = 12 });
+                if (stara)
+                    w.Add(new Wiersz("Tylko szacunek – rywal mógł mocno zmienić planszę.", Pomaranczowy, false) { Rozmiar = 11.5 });
                 podpowiedz = PodpowiedzUstawienia(s.PrzedWalka);
             }
             else
@@ -835,9 +843,10 @@ namespace TrenerUstawki
                     return w;
             }
             var rr = r;
-            w.Add(new Wiersz("P|" + Proc(r[0]) + Proc(r[1]) + Proc(r[2]), Bialy, false)
+            bool szary = stara;
+            w.Add(new Wiersz("P|" + Proc(r[0]) + Proc(r[1]) + Proc(r[2]) + szary, Bialy, false)
             {
-                Element = () => Styl.PasekWalki(rr[0], rr[1], rr[2])
+                Element = () => { var e = Styl.PasekWalki(rr[0], rr[1], rr[2]); if (szary) e.Opacity = 0.45; return e; }
             });
             w.Add(new Wiersz("E|" + Proc(r[3]) + "|" + Proc(r[4]), Bialy, false)
             {
@@ -1039,7 +1048,7 @@ namespace TrenerUstawki
         private static string Stronnicy(int n)
         {
             if (n == 1) return "1 stronnika";
-            return n + " stronnikow";
+            return n + " stronników";
         }
 
         private string RadaPoziomu(StanGry s, int poziom, out Brush kolor)
@@ -1047,7 +1056,7 @@ namespace TrenerUstawki
             int niskie = _notatki.ProgNiskiegoZycia;
             int wysokie = _notatki.ProgWysokiegoZycia;
             int plan = PlanNaKoniecTury(s.Tura);
-            string planTekst = "Plan: poziom " + plan + " do konca tej tury.";
+            string planTekst = "Plan: poziom " + plan + " do końca tej tury.";
 
             // Informacja o koszcie ulepszenia (tylko w karczmie, gdy znamy koszt i zloto)
             string kosztTekst = null;
@@ -1060,12 +1069,8 @@ namespace TrenerUstawki
                     stac = true;
                     int reszta = s.Zloto - koszt;
                     int kupisz = reszta / _notatki.KosztStronnika;
-                    kosztTekst = "Ulepszenie: " + koszt + " zl. Po ulepszeniu zostanie " + reszta + " zl"
-                                 + (kupisz > 0 ? " = " + Stronnicy(kupisz) + "." : " (bez zakupow).");
-                }
-                else
-                {
-                    kosztTekst = "Ulepszenie: " + koszt + " zl (brakuje " + (koszt - s.Zloto) + ").";
+                    kosztTekst = "Po ulepszeniu zostanie " + reszta + " zł"
+                                 + (kupisz > 0 ? " = " + Stronnicy(kupisz) + "." : " (bez zakupów).");
                 }
             }
 
@@ -1073,33 +1078,33 @@ namespace TrenerUstawki
             if (poziom >= 6)
             {
                 kolor = Zielony;
-                rada = "Masz maksymalny poziom. Wzmacniaj plansze.";
+                rada = "Masz maksymalny poziom. Wzmacniaj planszę.";
             }
             else if (s.ZnamZycie && s.Zycie <= niskie)
             {
                 kolor = Czerwony;
-                rada = planTekst + "\nMALO ZYCIA (" + s.Zycie + "): najpierw wzmocnij plansze.\nPodnos poziom tylko, jesli od razu da to silniejsza plansze.";
+                rada = planTekst + "\nMało życia (" + s.Zycie + "): najpierw wzmocnij planszę.\nPodnoś poziom tylko, jeśli od razu da to silniejszą planszę.";
             }
             else if (poziom > plan)
             {
                 kolor = Zielony;
-                rada = planTekst + "\nJestes PRZED planem - odswiezaj i wzmacniaj plansze.";
+                rada = planTekst + "\nJesteś przed planem – odświeżaj i wzmacniaj planszę.";
             }
             else if (poziom == plan)
             {
                 kolor = Zielony;
-                rada = planTekst + "\nJestes zgodnie z planem.";
+                rada = planTekst + "\nJesteś zgodnie z planem.";
                 if (s.ZnamZycie && s.Zycie >= wysokie)
-                    rada += "\nDuzo zycia - mozesz rozwazyc szybszy poziom.";
+                    rada += "\nDużo życia – możesz rozważyć szybszy poziom.";
             }
             else
             {
                 kolor = Pomaranczowy;
                 int roznica = plan - poziom;
-                rada = planTekst + "\nJestes " + roznica + (roznica == 1 ? " poziom" : " poziomy") + " ZA planem";
-                rada += stac ? " - stac Cie na ulepszenie, podnies w tej turze." : " - rozwaz podniesienie w tej turze.";
+                rada = planTekst + "\nJesteś " + roznica + (roznica == 1 ? " poziom" : " poziomy") + " za planem";
+                rada += stac ? " – stać cię na ulepszenie, podnieś w tej turze." : " – rozważ podniesienie w tej turze.";
                 if (s.ZnamZycie && s.Zycie < wysokie)
-                    rada += "\nZycia srednio: podnos, jesli plansza wygrywa walki.";
+                    rada += "\nŻycia średnio: podnoś, jeśli plansza wygrywa walki.";
             }
 
             if (kosztTekst != null)
@@ -1114,7 +1119,7 @@ namespace TrenerUstawki
                 case "BEAST": return "Bestie";
                 case "DEMON": return "Demony";
                 case "DRAGON": return "Smoki";
-                case "ELEMENTAL": return "Zywiolaki";
+                case "ELEMENTAL": return "Żywiołaki";
                 case "MECH": return "Mechy";
                 case "MURLOC": return "Murloki";
                 case "NAGA": return "Nagi";

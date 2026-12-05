@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 23;
+        public const int Wersja = 24;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,9 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "24", "Tempo: polskie znaki i koszt ulepszenia jako czwarty kafelek (zielony, gdy cię stać)",
+                    "Walka: przy planszy rywala starszej niż 2 tury procenty są wyszarzone z dopiskiem „tylko szacunek”",
+                    "Build: karty, które masz w 2 kopiach, są podświetlone ze znaczkiem „×2 szukaj 3.”" },
             new[] { "23", "Okienko Build zostaje w czasie walki (chowa się tylko Tempo)" },
             new[] { "22", "Duo: mała niebieska strzałka przy kartach w karczmie, których plemię zbiera partner" },
             new[] { "21", "Duo: w okienku Lobby co zbiera partner i które karty warto mu podać",
