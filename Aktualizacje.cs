@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 24;
+        public const int Wersja = 25;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,13 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "25", "Przegląd całego kodu – poprawki:",
+                    "Aktualizacja zawsze w tle (wcześniej czasem zatrzymywała okienka i pasek postępu)",
+                    "„Co nowego” pokazuje zmiany ze wszystkich wersji, które przeskoczyłeś",
+                    "Przy wyborze bohatera Twoje wyniki liczone osobno dla solo i duo",
+                    "Podpowiedź ustawienia stronników nie obciąża komputera przy szybkich zmianach planszy",
+                    "Napisy przy wyborze bohatera i znaczki w karczmie w nowym wyglądzie",
+                    "Polskie znaki w menu i komunikatach, krótszy log.txt, mniej pracy w tle" },
             new[] { "24", "Tempo: polskie znaki i koszt ulepszenia jako czwarty kafelek (zielony, gdy cię stać)",
                     "Walka: przy planszy rywala starszej niż 2 tury procenty są wyszarzone z dopiskiem „tylko szacunek”",
                     "Build: karty, które masz w 2 kopiach, są podświetlone ze znaczkiem „×2 szukaj 3.”" },
@@ -99,9 +106,47 @@ namespace TrenerUstawki
                 "Historia gier i statystyki, plansze rywali, pary do potrojenia, złoto i koszt ulepszenia, notatki o bohaterach, autostart." },
         };
 
+        // Wersja, ktora dzialala przy poprzednim uruchomieniu (0 = nie wiemy). Przy pierwszym odczycie
+        // zapisujemy obecna, zeby "Co nowego" po przeskoczeniu kilku wersji pokazalo zmiany ze wszystkich.
+        private static int _poprzednia = -1;
+        public static int PoprzedniaWersja
+        {
+            get
+            {
+                if (_poprzednia >= 0)
+                    return _poprzednia;
+                _poprzednia = 0;
+                string plik = Path.Combine(Pliki.Folder, "wersja_uruchomiona.txt");
+                try
+                {
+                    int v;
+                    if (File.Exists(plik) && int.TryParse(File.ReadAllText(plik).Trim(), out v))
+                        _poprzednia = v;
+                    Directory.CreateDirectory(Pliki.Folder);
+                    File.WriteAllText(plik, Wersja.ToString());
+                }
+                catch (Exception) { }
+                return _poprzednia;
+            }
+        }
+
         public static string[] CoNowego
         {
-            get { return Zmiany[0].Skip(1).ToArray(); }
+            get
+            {
+                int od = PoprzedniaWersja;
+                var wynik = new List<string>();
+                foreach (var z in Zmiany)
+                {
+                    int v;
+                    if (!int.TryParse(z[0], out v) || v > Wersja)
+                        continue;
+                    if (wynik.Count > 0 && (od <= 0 || od >= Wersja || v <= od))
+                        break;
+                    wynik.AddRange(z.Skip(1));
+                }
+                return wynik.ToArray();
+            }
         }
 
         public static string HistoriaZmian()
@@ -239,11 +284,19 @@ namespace TrenerUstawki
             w.Start();
         }
 
+        // Pobieranie i budowanie zawsze w tle - inaczej okienka (i pasek postepu) stoja w miejscu
         private static void Instaluj()
         {
             if (_trwa || _plikiDoPobrania == null)
                 return;
             _trwa = true;
+            var w = new Thread(InstalujWTle);
+            w.IsBackground = true;
+            w.Start();
+        }
+
+        private static void InstalujWTle()
+        {
             try
             {
                 // Stary folder bywa zablokowany (Trener uruchomiony ze starej wersji ma go jako folder roboczy),

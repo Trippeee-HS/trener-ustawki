@@ -29,12 +29,20 @@ namespace TrenerUstawki
         private readonly Canvas _plotno = new Canvas();
         private string _klucz;
 
-        private static readonly Brush Tlo = new SolidColorBrush(Color.FromArgb(225, 18, 18, 26));
-        private static readonly Brush Ramka = new SolidColorBrush(Color.FromArgb(240, 201, 162, 39));
-        private static readonly Brush Zielony = new SolidColorBrush(Color.FromRgb(120, 220, 120));
-        private static readonly Brush Bialy = new SolidColorBrush(Color.FromRgb(240, 240, 240));
-        private static readonly Brush Pomaranczowy = new SolidColorBrush(Color.FromRgb(255, 170, 60));
-        private static readonly Brush Szary = new SolidColorBrush(Color.FromRgb(175, 175, 185));
+        // Kolory i szklo jak w okienkach Trenera
+        private static readonly Brush Ramka = new SolidColorBrush(Color.FromArgb(150, 201, 162, 39));
+        private static readonly Brush Zielony = Styl.Zielony;
+        private static readonly Brush Bialy = Styl.Bialy;
+        private static readonly Brush Pomaranczowy = Styl.Pomaranczowy;
+        private static readonly Brush Szary = Styl.Szary;
+
+        private static Brush Tlo()
+        {
+            var tlo = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 1) };
+            tlo.GradientStops.Add(new GradientStop(Color.FromArgb(242, 20, 23, 38), 0));
+            tlo.GradientStops.Add(new GradientStop(Color.FromArgb(240, 12, 14, 24), 1));
+            return tlo;
+        }
 
         public OknoEtykiet()
         {
@@ -122,11 +130,12 @@ namespace TrenerUstawki
 
                 var ramka = new Border
                 {
-                    Background = Tlo,
+                    Background = Tlo(),
                     BorderBrush = Ramka,
-                    BorderThickness = new Thickness(2),
-                    CornerRadius = new CornerRadius(6),
-                    Padding = new Thickness(8, 4, 8, 5),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(10, 5, 10, 6),
+                    Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 14, ShadowDepth = 3, Opacity = 0.7 },
                     Width = szer,
                     Child = panel
                 };
@@ -146,7 +155,8 @@ namespace TrenerUstawki
                 Text = t,
                 Foreground = b,
                 FontSize = rozmiar,
-                FontWeight = gruby ? FontWeights.Bold : FontWeights.Normal,
+                FontFamily = Styl.Tekstowa,
+                FontWeight = gruby ? FontWeights.SemiBold : FontWeights.Normal,
                 TextAlignment = TextAlignment.Center,
                 TextWrapping = TextWrapping.Wrap
             };

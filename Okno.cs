@@ -111,10 +111,10 @@ namespace TrenerUstawki
             };
 
             var menu = new ContextMenu();
-            menu.Items.Add(Pozycja("Otworz notatki", OtworzNotatki));
+            menu.Items.Add(Pozycja("Otwórz notatki", OtworzNotatki));
             menu.Items.Add(Pozycja("Statystyki moich gier", PokazStatystyki));
             menu.Items.Add(new Separator());
-            menu.Items.Add(Pozycja("Wiekszy", delegate { ZmienSkale(0.1); }));
+            menu.Items.Add(Pozycja("Większy", delegate { ZmienSkale(0.1); }));
             menu.Items.Add(Pozycja("Mniejszy", delegate { ZmienSkale(-0.1); }));
             _menuAutostart = new MenuItem { Header = "Uruchamiaj z Windows", IsCheckable = true };
             _menuAutostart.Click += delegate
@@ -128,6 +128,7 @@ namespace TrenerUstawki
             menu.Opened += delegate { _menuAutostart.IsChecked = Autostart.Wlaczony; };
             ContextMenu = menu;
 
+            int poprzednia = Aktualizacje.PoprzedniaWersja;   // zapamietuje tez obecna wersje
             WczytajPozycje();
             WczytajNotatki(true);
             _czytnik.FolderZUstawien = _notatki.FolderLogow;
@@ -266,6 +267,8 @@ namespace TrenerUstawki
             }
         }
 
+        private static readonly uint MojProces = (uint)Process.GetCurrentProcess().Id;
+
         private bool HearthstoneNaWierzchu()
         {
             IntPtr h = GetForegroundWindow();
@@ -273,9 +276,9 @@ namespace TrenerUstawki
                 return false;
             uint proces;
             GetWindowThreadProcessId(h, out proces);
-            if (proces == (uint)Process.GetCurrentProcess().Id)
+            if (proces == MojProces)
                 return true;   // ktores z okien Trenera (np. klikniety panel)
-            var sb = new StringBuilder(256);
+            var sb = new StringBuilder(64);
             GetWindowText(h, sb, sb.Capacity);
             return sb.ToString() == "Hearthstone";
         }
@@ -293,12 +296,12 @@ namespace TrenerUstawki
             {
                 linie.Add(L("TRENER USTAWKI", Zloty, true));
                 string k = _czytnik.Komunikat;
-                linie.Add(L(k ?? (s.WUstawce ? "Wybierz bohatera..." : "Czekam na gre w Ustawce."), Szary, false));
+                linie.Add(L(k ?? (s.WUstawce ? "Wybierz bohatera..." : "Czekam na grę w Ustawce."), Szary, false));
             }
             else if (s.Zakonczona)
             {
                 linie.Add(L("TRENER USTAWKI", Zloty, true));
-                linie.Add(L(s.Miejsce > 0 ? "Gra zakonczona - miejsce " + s.Miejsce + ". Zapisane w historii." : "Gra zakonczona.", Szary, false));
+                linie.Add(L(s.Miejsce > 0 ? "Gra zakończona – miejsce " + s.Miejsce + ". Zapisane w historii." : "Gra zakończona.", Szary, false));
                 linie.Add(L("Statystyki: prawy klik - Statystyki moich gier.", Szary, false));
             }
             else
@@ -310,8 +313,11 @@ namespace TrenerUstawki
             {
                 var info = new List<Tuple<string, Brush, bool>>();
                 info.Add(L("Zaktualizowano pomyślnie do wersji " + Aktualizacje.Wersja + "!", Zielony, true));
-                foreach (var z in Aktualizacje.CoNowego)
+                var zmiany = Aktualizacje.CoNowego;
+                foreach (var z in zmiany.Take(6))
                     info.Add(L("+ " + z, Zielony, false));
+                if (zmiany.Length > 6)
+                    info.Add(L("…i więcej: ikona przy zegarze → „Co nowego”.", Szary, false));
                 info.Add(L("", Bialy, false));
                 linie.InsertRange(0, info);
             }
@@ -319,7 +325,7 @@ namespace TrenerUstawki
             if (Aktualizacje.DostepnaWersja > Aktualizacje.Wersja)
             {
                 linie.Insert(0, L("", Bialy, false));
-                linie.Insert(0, L("Nowa wersja Trenera (" + Aktualizacje.DostepnaWersja + "): ikona przy zegarze -> \"Zaktualizuj teraz\" (restart). Albo zaktualizuje się sam po wyjściu z gry.", Pomaranczowy, false));
+                linie.Insert(0, L("Nowa wersja Trenera (" + Aktualizacje.DostepnaWersja + ") zainstaluje się sama po tej grze. Albo teraz: ikona przy zegarze → „Zaktualizuj teraz”.", Pomaranczowy, false));
             }
 
             string klucz = string.Join("\n", linie.Select(x => x.Item1).ToArray()) + _skala.ScaleX;
@@ -783,6 +789,8 @@ namespace TrenerUstawki
                     for (int i = 0; i < m.Nasi.Count; i++)
                         for (int j = i + 1; j < m.Nasi.Count; j++)
                         {
+                            if (klucz != _kluczUstawienia)
+                                return;   // plansza sie zmienila - liczy juz nowy watek
                             Zamien(m, i, j);
                             double p = Symulator.Licz(m, 800)[0];
                             Zamien(m, i, j);
@@ -951,7 +959,7 @@ namespace TrenerUstawki
                 _powiadomionoOWersji = nowa;
                 _ikona.ShowBalloonTip(10000, "Nowa wersja Trenera Ustawki (" + nowa + ")",
                     "Kliknij tutaj, żeby zaktualizować teraz - Trener zrestartuje się za kilka sekund. " +
-                    "Możesz też poczekać: zaktualizuje się sam po zamknięciu Hearthstone.",
+                    "Możesz też poczekać: zainstaluje się sam po tej grze (w menu, w kolejce albo przy wyborze bohatera).",
                     System.Windows.Forms.ToolTipIcon.Info);
                 _ostatniWidok = null;
             }
@@ -1019,7 +1027,7 @@ namespace TrenerUstawki
                     if (gorsze.Count > 0)
                         nowe.Add(L("    słabiej z: " + Plemiona(gorsze), Szary, false));
                 }
-                var moje = historia.Where(h => string.Equals(h.Bohater, o.Nazwa, StringComparison.OrdinalIgnoreCase)).ToList();
+                var moje = historia.Where(h => h.Tryb == (s.Duo ? "duo" : "solo") && string.Equals(h.Bohater, o.Nazwa, StringComparison.OrdinalIgnoreCase)).ToList();
                 if (moje.Count > 0)
                     nowe.Add(L("    Twoje gry: " + moje.Count + ", śr. miejsce " +
                                moje.Average(h => h.Miejsce).ToString("0.0", CultureInfo.GetCultureInfo("pl-PL")), Niebieski, false));
@@ -1283,9 +1291,9 @@ namespace TrenerUstawki
                 var gry = Historia.Wczytaj();
                 if (gry.Count == 0)
                 {
-                    MessageBox.Show("Nie ma jeszcze zapisanych gier.\n\nTrener zapisuje kazda skonczona gre w Ustawce. " +
-                                    "Przy pierwszym uruchomieniu wczytuje tez gry ze starszych logow Hearthstone - " +
-                                    "to moze potrwac kilka minut.", "Trener Ustawki");
+                    MessageBox.Show("Nie ma jeszcze zapisanych gier.\n\nTrener zapisuje każdą skończoną grę w Ustawce. " +
+                                    "Przy pierwszym uruchomieniu wczytuje też gry ze starszych logów Hearthstone – " +
+                                    "to może potrwać kilka minut.", "Trener Ustawki");
                     return;
                 }
                 Directory.CreateDirectory(Pliki.Folder);
@@ -1305,7 +1313,7 @@ namespace TrenerUstawki
             catch (Exception ex)
             {
                 Pliki.Loguj("Statystyki: " + ex);
-                MessageBox.Show("Nie udalo sie przygotowac statystyk: " + ex.Message, "Trener Ustawki");
+                MessageBox.Show("Nie udało się przygotować statystyk: " + ex.Message, "Trener Ustawki");
             }
         }
 

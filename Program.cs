@@ -29,7 +29,7 @@ namespace TrenerUstawki
                 {
                     // Przy autostarcie nie pokazuj komunikatu
                     if (!args.Contains("/autostart"))
-                        MessageBox.Show("Trener Ustawki juz dziala.\nPokaze sie, gdy Hearthstone bedzie na wierzchu.", "Trener Ustawki");
+                        MessageBox.Show("Trener Ustawki już działa.\nPokaże się, gdy Hearthstone będzie na wierzchu.\nIkona Trenera jest przy zegarze.", "Trener Ustawki");
                     return;
                 }
                 var app = new Application();
@@ -62,6 +62,7 @@ namespace TrenerUstawki
         public static string Statystyki { get { return Path.Combine(Folder, "statystyki.html"); } }
 
         private static int _logow;
+        private static bool _przyciety;
 
         public static void Loguj(string msg)
         {
@@ -72,7 +73,19 @@ namespace TrenerUstawki
                 Directory.CreateDirectory(Folder);
                 lock (typeof(Pliki))
                 {
-                    File.AppendAllText(Path.Combine(Folder, "log.txt"),
+                    string plik = Path.Combine(Folder, "log.txt");
+                    // Raz na uruchomienie: log nie rosnie bez konca (zostaje koncowka)
+                    if (!_przyciety)
+                    {
+                        _przyciety = true;
+                        var info = new FileInfo(plik);
+                        if (info.Exists && info.Length > 512 * 1024)
+                        {
+                            var linie = File.ReadAllLines(plik);
+                            File.WriteAllLines(plik, linie.Skip(Math.Max(0, linie.Length - 1500)).ToArray());
+                        }
+                    }
+                    File.AppendAllText(plik,
                         DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + msg + Environment.NewLine);
                 }
             }
@@ -455,7 +468,7 @@ namespace TrenerUstawki
             catch (Exception ex)
             {
                 Pliki.Loguj("Autostart: " + ex.Message);
-                MessageBox.Show("Nie udalo sie zmienic autostartu: " + ex.Message, "Trener Ustawki");
+                MessageBox.Show("Nie udało się zmienić autostartu: " + ex.Message, "Trener Ustawki");
             }
         }
     }
@@ -487,6 +500,8 @@ namespace TrenerUstawki
         private volatile string _folderZUstawien;
         private volatile bool _stop;
         private bool _importUruchomiony;
+        private string _znanyFolder, _znanyZUstawien;
+        private readonly byte[] _bufor = new byte[1 << 20];
 
         public volatile string Komunikat;
         public volatile string FolderLogow;
@@ -524,11 +539,16 @@ namespace TrenerUstawki
                     if ((DateTime.Now - ostatnieSzukanie).TotalSeconds > 5)
                     {
                         ostatnieSzukanie = DateTime.Now;
-                        string folderLogow = ZnajdzFolderLogow();
+                        // Znaleziony folder sprawdzamy tylko, czy dalej istnieje (bez czytania rejestru i configu HDT co 5 s)
+                        string zUst = _folderZUstawien;
+                        string folderLogow = _znanyFolder != null && zUst == _znanyZUstawien && Directory.Exists(_znanyFolder)
+                                             ? _znanyFolder : ZnajdzFolderLogow();
+                        _znanyFolder = folderLogow;
+                        _znanyZUstawien = zUst;
                         FolderLogow = folderLogow;
                         string najnowszy = folderLogow != null ? NajnowszyPowerLog(folderLogow) : null;
                         if (folderLogow == null)
-                            Komunikat = "Nie znaleziono folderu logow Hearthstone.\nWpisz go w notatkach: folder_logow = ...";
+                            Komunikat = "Nie znaleziono folderu logów Hearthstone.\nWpisz go w notatkach: folder_logow = ...";
                         else if (najnowszy == null)
                             Komunikat = "Czekam na Hearthstone...";
                         else
@@ -594,7 +614,7 @@ namespace TrenerUstawki
                     return false;
 
                 fs.Seek(_pozycja, SeekOrigin.Begin);
-                var bufor = new byte[1 << 20];
+                var bufor = _bufor;
                 bool cos = false;
                 int n;
                 while ((n = fs.Read(bufor, 0, bufor.Length)) > 0)

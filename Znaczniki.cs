@@ -107,8 +107,8 @@ namespace TrenerUstawki
                     Height = r,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     CornerRadius = new CornerRadius(r / 2),
-                    Background = new SolidColorBrush(kluczowa ? Color.FromRgb(255, 200, 40) : Color.FromRgb(120, 220, 120)),
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(40, 25, 0)),
+                    Background = kluczowa ? Styl.Zloty : Styl.Zielony,
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(20, 16, 8)),
                     BorderThickness = new Thickness(Math.Max(2, r * 0.07)),
                     Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 10, ShadowDepth = 0, Opacity = 0.9 },
                     Child = new TextBlock
@@ -121,17 +121,23 @@ namespace TrenerUstawki
                         VerticalAlignment = VerticalAlignment.Center
                     }
                 };
+                // Podpis w stylu okienek Trenera: ciemne szklo, kolorowa obwodka
+                var kolor = kluczowa ? Styl.Zloty : Styl.Zielony;
                 var podpis = new Border
                 {
-                    Background = new SolidColorBrush(Color.FromArgb(225, 18, 18, 26)),
-                    CornerRadius = new CornerRadius(4),
-                    Padding = new Thickness(5, 1, 5, 2),
-                    Margin = new Thickness(0, 2, 0, 0),
+                    Background = new SolidColorBrush(Color.FromArgb(235, 16, 18, 30)),
+                    BorderBrush = kolor,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(7, 1, 7, 2),
+                    Margin = new Thickness(0, 3, 0, 0),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Child = new TextBlock
                     {
                         Text = kluczowa ? "kluczowa" : "do buildu",
-                        Foreground = Brushes.White,
+                        Foreground = kolor,
+                        FontFamily = Styl.Tekstowa,
+                        FontWeight = FontWeights.SemiBold,
                         FontSize = Math.Max(10, 0.013 * h)
                     }
                 };
