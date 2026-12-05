@@ -25,6 +25,10 @@ namespace TrenerUstawki
         private static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
         [DllImport("user32.dll")]
         private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint proces);
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PUNKT { public int X, Y; }
+        [DllImport("user32.dll")]
+        private static extern bool GetCursorPos(out PUNKT p);
 
         private readonly CzytnikLogu _czytnik = new CzytnikLogu();
         private readonly DispatcherTimer _timer;
@@ -64,6 +68,9 @@ namespace TrenerUstawki
         private readonly PanelOkno _panelWalka = new PanelOkno("walka", "Walka", 1652, 58, true, 232);
         private readonly PanelOkno _panelBuildy = new PanelOkno("buildy", "Build", 1652, 732, true, Kafelki.Szerokosc);
         private readonly PanelOkno _panelLobby = new PanelOkno("lobby", "Lobby", 12, 650, false, 198);
+        private readonly PanelOkno _panelWybor = new PanelOkno("wybor", "Ocena wyboru", 12, 300, false, 210);
+        private readonly OknoPodgladu _podglad = new OknoPodgladu();
+        private DispatcherTimer _timerPodgladu;
         private const double TempoX = 1652, TempoY = 216;
         private bool _tempoZapisane;
         private string _wybranyBuild;      // Id buildu wybranego do grania
@@ -137,6 +144,10 @@ namespace TrenerUstawki
             _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
             _timer.Tick += delegate { Odswiez(); };
             _timer.Start();
+            // Podglad planszy rywala po najechaniu na tablice graczy - czesciej, zeby reagowal szybko
+            _timerPodgladu = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+            _timerPodgladu.Tick += delegate { SprawdzPodglad(); };
+            _timerPodgladu.Start();
             Odswiez();
 
             UtworzIkone();
@@ -164,6 +175,8 @@ namespace TrenerUstawki
                 _panelBuildy.Close();
                 _panelLobby.Close();
                 _panelWalka.Close();
+                _panelWybor.Close();
+                _podglad.Close();
             };
         }
 
@@ -207,6 +220,7 @@ namespace TrenerUstawki
                     _ostatniaMinuta = DateTime.Now;
                     Bohaterowie.Odswiez();
                     Buildy.Odswiez();
+                    Oceny.Odswiez();
                     Aktualizacje.Sprawdz(false);
                     PowiadomOAktualizacji();
                 }
@@ -233,7 +247,8 @@ namespace TrenerUstawki
                 bool sklep = hsNaWierzchu && !WalkaNaEkranie() && _stan.WUstawce && !_stan.Walka && !_stan.Zakonczona && _stan.Tura > 0;
                 int[] ustawienie = sklep && _notatki.SymulatorWalki && _celUstawienia != null && _kluczPrzed != null && _ustawienieDla == _kluczPrzed
                                    ? _celUstawienia : null;
-                _znaczniki.Aktualizuj(sklep ? _stan.Karczma : null, wybrany, _notatki, KartaDlaPartnera(), ustawienie);
+                _znaczniki.Aktualizuj(sklep ? _stan.Karczma : null, wybrany, _notatki, KartaDlaPartnera(), ustawienie,
+                                      sklep ? NajlepszyZakup(_stan) : -1);
 
                 if (!widoczny)
                 {
@@ -241,6 +256,7 @@ namespace TrenerUstawki
                     _panelBuildy.Schowaj();
                     _panelLobby.Schowaj();
                     _panelWalka.Schowaj();
+                    _panelWybor.Schowaj();
                     return;
                 }
                 bool wGrze = _widok.WUstawce && _widok.Tura > 0 && !_widok.Zakonczona;
@@ -262,6 +278,8 @@ namespace TrenerUstawki
                 _panelBuildy.Pokaz(wGrze ? WierszeBuildow(_widok, wybrany) : null, sk);
                 _panelLobby.Pokaz(wGrze ? WierszeLobby(_widok) : null, sk);
                 _panelWalka.Pokaz(wGrze && _notatki.SymulatorWalki ? WierszeWalki(_stan) : null, sk);
+                _panelWybor.Pokaz(hsNaWierzchu && _stan.WUstawce && !_stan.Zakonczona && _stan.Tura > 0 && !WalkaNaEkranie()
+                                  ? WierszeWyboru(_stan) : null, sk);
             }
             catch (Exception ex)
             {
@@ -304,7 +322,8 @@ namespace TrenerUstawki
             {
                 linie.Add(L("TRENER USTAWKI", Zloty, true));
                 linie.Add(L(s.Miejsce > 0 ? "Gra zakończona – miejsce " + s.Miejsce + ". Zapisane w historii." : "Gra zakończona.", Szary, false));
-                linie.Add(L("Statystyki: prawy klik - Statystyki moich gier.", Szary, false));
+                DodajSesje(s, linie);
+                linie.Add(L("Statystyki: prawy klik – Statystyki moich gier.", Szary, false));
             }
             else
             {
@@ -393,6 +412,8 @@ namespace TrenerUstawki
                         "|Złoto|" + (!s.Walka && s.Zloto >= 0 ? s.Zloto.ToString() : "–") +
                         (!s.Walka && s.KosztUlepszenia >= 0 && poziom < 6 ? "|Ulepsz.|" + s.KosztUlepszenia : ""), Bialy, false));
 
+            DodajSesje(s, linie);
+
             // Rada o poziomie + zloto
             Brush kolor;
             string rada = RadaPoziomu(s, poziom, out kolor);
@@ -418,6 +439,204 @@ namespace TrenerUstawki
                     s.Pary.Select(p => p.Key).ToArray()), Niebieski, false));
             }
 
+        }
+
+        // --- Ranking w biezacej sesji (z HDT) ---
+        private void DodajSesje(StanGry s, List<Tuple<string, Brush, bool>> linie)
+        {
+            var ses = Ranking.Sesja(s.Duo);
+            if (ses == null)
+                return;
+            int bilans = ses[0] - ses[1];
+            int n = ses[2];
+            string gier = n == 1 ? "gra" : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? "gry" : "gier";
+            linie.Add(L("Sesja: " + (bilans > 0 ? "+" : bilans < 0 ? "−" : "±") + Math.Abs(bilans) + " MMR  (" + n + " " + gier +
+                        ":  ▲" + ses[0] + "  ▼" + ses[1] + ")", bilans >= 0 ? Zielony : Czerwony, true));
+        }
+
+        // --- Ocena wyboru w grze (czasoskoczna karczma, przedmioty): dane Firestone ---
+        private List<Wiersz> WierszeWyboru(StanGry s)
+        {
+            var w = new List<Wiersz>();
+            if (s.Wybor == null || s.Wybor.Count < 2)
+                return w;
+            // Przedmioty: srednie miejsce; inne karty: o ile lepiej koncza gracze, ktorzy ja zagrali
+            var oceny = s.Wybor.Select(o =>
+            {
+                var p = Oceny.Przedmiot(o.Value);
+                double? wartosc = p != null ? (double?)p.Srednia : null;
+                bool przedmiot = p != null;
+                if (!przedmiot)
+                    wartosc = Oceny.Wplyw(o.Value);
+                return new { Nazwa = o.Key, Wartosc = wartosc, Przedmiot = przedmiot };
+            }).ToList();
+            var znane = oceny.Where(o => o.Wartosc.HasValue).ToList();
+            if (znane.Count == 0)
+                return w;
+            double najlepsza = znane.Min(o => o.Wartosc.Value);
+            var pl = CultureInfo.GetCultureInfo("pl-PL");
+            int nr = 0;
+            foreach (var o in oceny)
+            {
+                nr++;
+                string ocena;
+                Brush kolor = Bialy;
+                if (!o.Wartosc.HasValue)
+                {
+                    ocena = "brak danych";
+                    kolor = Szary;
+                }
+                else
+                {
+                    double v = o.Wartosc.Value;
+                    ocena = o.Przedmiot ? "śr. miejsce " + v.ToString("0.00", pl)
+                          : v < 0 ? "gracze kończą o " + (-v).ToString("0.00", pl) + " wyżej"
+                          : "gracze kończą o " + v.ToString("0.00", pl) + " niżej";
+                    if (znane.Count >= 2 && Math.Abs(v - najlepsza) < 1e-9) kolor = Zielony;
+                    else if (!o.Przedmiot && v > 0.05) kolor = Pomaranczowy;
+                }
+                bool naj = kolor == Zielony;
+                w.Add(new Wiersz((naj ? "★ " : nr + ". ") + o.Nazwa, naj ? Zielony : Bialy, true) { Rozmiar = 13 });
+                w.Add(new Wiersz("    " + ocena, kolor == Zielony ? Szary : kolor, false) { Rozmiar = 12 });
+            }
+            w.Add(new Wiersz("Kolejność jak na ekranie, od lewej. Dane: Firestone, ostatni tydzień.", Szary, false) { Rozmiar = 11 });
+            return w;
+        }
+
+        // --- Najlepszy zakup w turach 1-3 (dane Firestone: wplyw zagrania karty w danej turze) ---
+        private int NajlepszyZakup(StanGry s)
+        {
+            if (s == null || s.Tura < 1 || s.Tura > 3 || s.Karczma == null || s.Karczma.Count == 0)
+                return -1;
+            int naj = -1;
+            double najW = -0.05;   // pokazujemy tylko wyraznie dobra karte
+            for (int i = 0; i < s.Karczma.Count; i++)
+            {
+                var w = Oceny.WplywWTurze(s.Karczma[i].Value, s.Tura);
+                if (w.HasValue && w.Value < najW)
+                {
+                    najW = w.Value;
+                    naj = i;
+                }
+            }
+            return naj;
+        }
+
+        // --- Podglad ostatniej znanej planszy rywala po najechaniu na tablice graczy ---
+        private void SprawdzPodglad()
+        {
+            try
+            {
+                var s = _stan;
+                Rect gra;
+                if (s == null || !s.WUstawce || s.Zakonczona || s.Tura <= 0 || s.Tablica == null || s.Tablica.Count == 0
+                    || !HearthstoneNaWierzchu() || !OknoStrzalki.ObszarGry(this, out gra) || gra.Height < 200)
+                {
+                    _podglad.Schowaj();
+                    return;
+                }
+                PUNKT p;
+                if (!GetCursorPos(out p))
+                {
+                    _podglad.Schowaj();
+                    return;
+                }
+                double sx = 1, sy = 1;
+                var src = PresentationSource.FromVisual(this);
+                if (src != null && src.CompositionTarget != null)
+                {
+                    sx = src.CompositionTarget.TransformFromDevice.M11;
+                    sy = src.CompositionTarget.TransformFromDevice.M22;
+                }
+                double rx = (p.X * sx - (gra.Left + gra.Width / 2)) / gra.Height;
+                double ry = (p.Y * sy - gra.Top) / gra.Height;
+                // Tablica graczy po lewej (zmierzona na ekranie 16:9): x od srodka w wysokosciach okna, y jako ulamek wysokosci
+                const double Gora = 0.14, Dol = 0.86;
+                if (rx < -0.70 || rx > -0.53 || ry < Gora || ry >= Dol)
+                {
+                    _podglad.Schowaj();
+                    return;
+                }
+                int sloty = s.Duo ? 4 : 8;
+                double wys = (Dol - Gora) / sloty;
+                int slot = Math.Min(sloty - 1, (int)((ry - Gora) / wys));
+                int miejsce = slot + 1;
+                var gracze = s.Tablica.Where(t => t.Miejsce == miejsce).OrderBy(t => t.Ja).ToList();
+                if (gracze.Count == 0 || gracze.All(g => g.Ja))
+                {
+                    _podglad.Schowaj();
+                    return;
+                }
+                var klucz = new StringBuilder();
+                klucz.Append(miejsce).Append('|').Append(s.Tura);
+                foreach (var g in gracze)
+                {
+                    MigawkaWalki m;
+                    klucz.Append('|').Append(g.Karta);
+                    if (s.PlanszeRywali.TryGetValue(g.Karta, out m))
+                        klucz.Append(':').Append(m.Tura).Append(':').Append(m.Ich.Count);
+                }
+                if (_partner != null) klucz.Append("|p").Append(_partner.Tura);
+                double x = gra.Left + gra.Width / 2 - 0.52 * gra.Height;
+                double y = gra.Top + (Gora + slot * wys) * gra.Height;
+                var stan = s;
+                _podglad.Pokaz(klucz.ToString(), () => TrescPodgladu(stan, gracze), x, y, gra.Bottom);
+            }
+            catch (Exception ex)
+            {
+                _podglad.Schowaj();
+                Pliki.Loguj("Podglad: " + ex.Message);
+            }
+        }
+
+        private FrameworkElement TrescPodgladu(StanGry s, List<WpisTablicy> gracze)
+        {
+            var panel = new StackPanel { Width = Kafelki.Szerokosc };
+            bool mojaDruzyna = gracze.Any(g => g.Ja);
+            foreach (var g in gracze)
+            {
+                if (g.Ja)
+                    continue;
+                string nazwa = g.Nazwa;
+                if (string.IsNullOrEmpty(nazwa) || (nazwa.IndexOf(' ') < 0 && nazwa.IndexOf('_') >= 0))
+                    nazwa = mojaDruzyna ? "Partner" : "Rywal";
+                MigawkaWalki m = null;
+                List<StronnikSym> plansza = null;
+                if (mojaDruzyna && s.Duo)
+                {
+                    m = _partner;
+                    if (m != null) plansza = m.Nasi;
+                }
+                else if (s.PlanszeRywali.TryGetValue(g.Karta, out m))
+                    plansza = m.Ich;
+                string dopisek = null;
+                if (m != null)
+                {
+                    int ile = s.Tura - m.Tura;
+                    dopisek = ile <= 0 ? "ta tura" : ile == 1 ? "1 tura temu" : ile + (ile >= 2 && ile <= 4 ? " tury temu" : " tur temu");
+                }
+                if (panel.Children.Count > 0)
+                    panel.Children.Add(new Border { Height = 8 });
+                panel.Children.Add(Styl.Tytul(nazwa, dopisek));
+                if (plansza == null || plansza.Count == 0)
+                {
+                    panel.Children.Add(new TextBlock
+                    {
+                        Text = mojaDruzyna ? "Brak planszy partnera z jego walki." : "Jeszcze nie walczyliście – nie znam planszy.",
+                        Foreground = Szary, FontFamily = Styl.Tekstowa, FontSize = 12, TextWrapping = TextWrapping.Wrap
+                    });
+                    continue;
+                }
+                foreach (var x in plansza.OrderBy(q => q.Pozycja))
+                {
+                    string id = x.Karta;
+                    string baza = id != null && id.EndsWith("_G", StringComparison.Ordinal) ? id.Substring(0, id.Length - 2) : id;
+                    string n = baza != null ? Karty.Nazwa(baza) : null;
+                    panel.Children.Add(Kafelki.Stronnik(baza, (n ?? "?") + (id != baza ? " (złoty)" : ""), x.Atak, x.Zdrowie,
+                                                        x.Tarcza, x.Prowokacja, x.Odrodzenie, x.Jad, x.Szal));
+                }
+            }
+            return panel;
         }
 
         // --- Duo: plansza partnera (z jego ostatniej walki) ---
@@ -650,6 +869,7 @@ namespace TrenerUstawki
         private List<double[]> _wynikiBitew;
 
         private DateTime _walkaDo = DateTime.MinValue;
+        private DateTime _zakonczonaOd = DateTime.MinValue;
 
         // Hearthstone zapisuje cala walke (i jej skutki) w logu od razu, zanim zacznie sie animacja.
         // Gdy pojawia sie nowa walka, zapamietujemy stan sprzed niej i szacujemy dlugosc animacji.
@@ -683,8 +903,18 @@ namespace TrenerUstawki
         {
             // Dokladnie: Hearthstone zapisuje w logu (PowerTaskList), ktora ture wlasnie pokazuje
             var st = _stan;
-            if (st != null && st.WUstawce && !st.Zakonczona && st.TurnNaEkranie > 0 && st.TurnLog > 0)
-                return st.TurnNaEkranie % 2 == 0 || st.TurnNaEkranie < st.TurnLog;
+            if (st != null && st.WUstawce && st.TurnNaEkranie > 0 && st.TurnLog > 0)
+            {
+                if (!st.Zakonczona)
+                {
+                    _zakonczonaOd = DateTime.MinValue;
+                    return st.TurnNaEkranie % 2 == 0 || st.TurnNaEkranie < st.TurnLog;
+                }
+                // Koniec gry jest w logu od razu, a na ekranie dopiero po animacji ostatniej walki
+                if (_zakonczonaOd == DateTime.MinValue)
+                    _zakonczonaOd = DateTime.Now;
+                return !st.KoniecNaEkranie && (DateTime.Now - _zakonczonaOd).TotalSeconds < 150;
+            }
             if (DateTime.Now >= _walkaDo)
                 return false;
             // Zakup w nastepnej turze (mniej zlota) = walka juz sie skonczyla

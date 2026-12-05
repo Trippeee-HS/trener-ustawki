@@ -269,6 +269,74 @@ td{padding:6px 8px;border-bottom:1px solid #24242f}
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HearthstoneDeckTracker", "BgsLastGames.xml"); }
         }
 
+        // Bilans biezacej sesji (gry tego trybu bez przerwy dluzszej niz 2 h, ostatnia najwyzej 3 h temu):
+        // [suma zyskow, suma strat, liczba gier]; null = brak danych z HDT
+        private static DateTime _sesjaCzas = DateTime.MinValue;
+        private static bool _sesjaDuo;
+        private static int[] _sesja;
+
+        public static int[] Sesja(bool duo)
+        {
+            if (_sesjaDuo == duo && (DateTime.Now - _sesjaCzas).TotalSeconds < 30)
+                return _sesja;
+            _sesjaCzas = DateTime.Now;
+            _sesjaDuo = duo;
+            _sesja = null;
+            try
+            {
+                var gry = WczytajZPrzed(duo);
+                if (gry.Count == 0 || (DateTime.Now - gry[gry.Count - 1].Item1).TotalHours > 3)
+                    return null;
+                int pierwsza = gry.Count - 1;
+                while (pierwsza > 0 && (gry[pierwsza].Item1 - gry[pierwsza - 1].Item1).TotalHours < 2)
+                    pierwsza--;
+                // Ciag znanych rankingow (przed i po kazdej grze). HDT czasem nie zlapie rankingu po grze -
+                // wtedy zmiana wychodzi z rankingu przed nastepna gra.
+                var ciag = new List<int>();
+                for (int i = pierwsza; i < gry.Count; i++)
+                {
+                    if (gry[i].Item3 > 0) ciag.Add(gry[i].Item3);
+                    if (gry[i].Item2 > 0) ciag.Add(gry[i].Item2);
+                }
+                int zysk = 0, strata = 0;
+                for (int j = 1; j < ciag.Count; j++)
+                {
+                    int d = ciag[j] - ciag[j - 1];
+                    if (d >= 0) zysk += d; else strata -= d;
+                }
+                int n = gry.Count - pierwsza;
+                if (ciag.Count > 0)
+                    _sesja = new[] { zysk, strata, n };
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("Ranking (sesja): " + ex.Message);
+            }
+            return _sesja;
+        }
+
+        private static List<Tuple<DateTime, int, int>> WczytajZPrzed(bool duo)
+        {
+            Wczytaj(duo);   // dopisuje nowe gry z HDT do ranking.csv
+            var wynik = new List<Tuple<DateTime, int, int>>();
+            if (!File.Exists(Plik))
+                return wynik;
+            foreach (var v in File.ReadAllLines(Plik, Encoding.UTF8))
+            {
+                var c = v.Split(';');
+                DateTime d;
+                int po, pr = 0;
+                if (c.Length >= 3 && c[1] == (duo ? "duo" : "solo")
+                    && DateTime.TryParseExact(c[0], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out d)
+                    && int.TryParse(c[2], out po))
+                {
+                    if (c.Length >= 4) int.TryParse(c[3], out pr);
+                    wynik.Add(Tuple.Create(d, po, pr));
+                }
+            }
+            return wynik.OrderBy(t => t.Item1).ToList();
+        }
+
         // data rozpoczecia -> (tryb, ranking po grze)
         public static List<KeyValuePair<DateTime, int>> Wczytaj(bool duo)
         {
@@ -285,6 +353,8 @@ td{padding:6px 8px;border-bottom:1px solid #24242f}
             catch (Exception ex) { Pliki.Loguj("Ranking: " + ex.Message); }
 
             int przed = wpisy.Count;
+            bool zmienione = false;
+            var stareWpisy = new Dictionary<string, string>(wpisy, StringComparer.Ordinal);
             try
             {
                 if (File.Exists(PlikHdt))
@@ -304,15 +374,20 @@ td{padding:6px 8px;border-bottom:1px solid #24242f}
                         if (r <= 0) continue;
                         string tryb = g.GetAttribute("Duos") == "true" ? "duo" : "solo";
                         string klucz = start.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-                        wpisy[klucz] = klucz + ";" + tryb + ";" + r;
+                        wpisy[klucz] = klucz + ";" + tryb + ";" + r + ";" + (przedGra > 0 ? przedGra.ToString() : "");
                     }
                 }
             }
             catch (Exception ex) { Pliki.Loguj("Ranking (HDT): " + ex.Message); }
+            foreach (var kv in wpisy)
+            {
+                string st;
+                if (stareWpisy.TryGetValue(kv.Key, out st) && st != kv.Value) { zmienione = true; break; }
+            }
 
             try
             {
-                if (wpisy.Count != przed || (wpisy.Count > 0 && !File.Exists(Plik)))
+                if (wpisy.Count != przed || zmienione || (wpisy.Count > 0 && !File.Exists(Plik)))
                     File.WriteAllLines(Plik, wpisy.Values.OrderBy(v => v, StringComparer.Ordinal).ToArray(), new UTF8Encoding(false));
             }
             catch (Exception ex) { Pliki.Loguj("Ranking (zapis): " + ex.Message); }

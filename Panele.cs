@@ -331,6 +331,49 @@ namespace TrenerUstawki
             };
         }
 
+        // Stronnik z ostatniej znanej planszy rywala: grafika, nazwa, cechy i atak/zdrowie
+        public static FrameworkElement Stronnik(string id, string nazwa, int atak, int zdrowie, bool tarcza, bool prowokacja, bool odrodzenie, bool jad, bool szal)
+        {
+            var siatka = new Grid { Height = 26, Width = Szerokosc, Margin = new Thickness(0, 1, 0, 1) };
+            var tlo = id == null ? null : Obraz("https://art.hearthstonejson.com/v1/tiles/" + id + ".png");
+            if (tlo != null)
+                siatka.Children.Add(new Image { Source = tlo, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Right, Width = 140 });
+            var gradient = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+            gradient.GradientStops.Add(new GradientStop(Color.FromArgb(255, 22, 22, 30), 0));
+            gradient.GradientStops.Add(new GradientStop(Color.FromArgb(235, 22, 22, 30), 0.5));
+            gradient.GradientStops.Add(new GradientStop(Color.FromArgb(120, 22, 22, 30), 1));
+            siatka.Children.Add(new Border { Background = gradient });
+
+            var cechy = (tarcza ? "◈" : "") + (prowokacja ? "▣" : "") + (odrodzenie ? "↻" : "") + (jad ? "☠" : "") + (szal ? "≋" : "");
+            var lewa = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+            lewa.Children.Add(new TextBlock
+            {
+                Text = nazwa ?? "?", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 12, FontFamily = Styl.Tekstowa,
+                VerticalAlignment = VerticalAlignment.Center, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis,
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 4, ShadowDepth = 1, Opacity = 1 }
+            });
+            if (cechy.Length > 0)
+                lewa.Children.Add(new TextBlock { Text = " " + cechy, Foreground = Styl.Zloty, FontSize = 11, VerticalAlignment = VerticalAlignment.Center });
+            siatka.Children.Add(lewa);
+
+            var staty = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
+            staty.Children.Add(Liczba(atak.ToString(), Color.FromRgb(232, 192, 74)));
+            staty.Children.Add(Liczba(zdrowie.ToString(), Color.FromRgb(230, 90, 80)));
+            siatka.Children.Add(staty);
+            return new Border { Child = siatka, CornerRadius = new CornerRadius(3), ClipToBounds = true, BorderBrush = new SolidColorBrush(Color.FromRgb(60, 60, 75)), BorderThickness = new Thickness(1) };
+        }
+
+        private static FrameworkElement Liczba(string t, Color kolor)
+        {
+            return new Border
+            {
+                Background = new SolidColorBrush(kolor), CornerRadius = new CornerRadius(9), MinWidth = 22, Height = 18, Margin = new Thickness(2, 0, 0, 0),
+                Padding = new Thickness(4, 0, 4, 0),
+                Child = new TextBlock { Text = t, Foreground = Brushes.Black, FontWeight = FontWeights.Bold, FontSize = 11.5, FontFamily = Styl.Tekstowa,
+                                        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            };
+        }
+
         public static Brush KolorOceny(string ocena)
         {
             switch (ocena)

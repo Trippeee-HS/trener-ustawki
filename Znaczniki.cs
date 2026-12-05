@@ -43,11 +43,13 @@ namespace TrenerUstawki
         // karczma: (pozycja, CardID) od lewej; build: wybrany build albo null;
         // dlaPartnera: w duo - czy karta jest plemienia, ktore zbiera partner (null = brak)
         // ustawienie: dla kazdego stronnika na planszy (od lewej) miejsce, na ktore warto go przestawic (1..n); null = brak
-        public void Aktualizuj(List<KeyValuePair<int, string>> karczma, Build build, Notatki n, Func<string, bool> dlaPartnera, int[] ustawienie)
+        // najlepszy: indeks karty w ofercie, ktora najbardziej oplaca sie kupic (tury 1-3), -1 = brak
+        public void Aktualizuj(List<KeyValuePair<int, string>> karczma, Build build, Notatki n, Func<string, bool> dlaPartnera, int[] ustawienie, int najlepszy)
         {
             Rect gra;
             if (karczma == null) karczma = new List<KeyValuePair<int, string>>();
-            bool saZnaczki = karczma.Count > 0 && (build != null || dlaPartnera != null);
+            if (najlepszy >= karczma.Count) najlepszy = -1;
+            bool saZnaczki = karczma.Count > 0 && (build != null || dlaPartnera != null || najlepszy >= 0);
             if ((!saZnaczki && ustawienie == null) || !OknoStrzalki.ObszarGry(this, out gra) || gra.Height < 200)
             {
                 if (IsVisible) Hide();
@@ -69,7 +71,7 @@ namespace TrenerUstawki
                 if (dlaPartnera != null && dlaPartnera(karczma[i].Value))
                     partner.Add(i);
             }
-            if (trafienia.Count == 0 && partner.Count == 0 && ustawienie == null)
+            if (trafienia.Count == 0 && partner.Count == 0 && ustawienie == null && najlepszy < 0)
             {
                 if (IsVisible) Hide();
                 return;
@@ -89,6 +91,7 @@ namespace TrenerUstawki
 
             string klucz = string.Join("|", trafienia.Select(t => t.Item1 + t.Item2).ToArray()) + "|p" + string.Join(",", partner.Select(i => i.ToString()).ToArray())
                            + "|u" + (ustawienie == null ? "" : string.Join(",", ustawienie.Select(i => i.ToString()).ToArray()))
+                           + "|n" + najlepszy
                            + "|" + karczma.Count + "|" + gra.Height
                            + "|" + n.KarczmaY + "|" + n.KarczmaOdstep;
             if (klucz == _klucz)
@@ -175,6 +178,28 @@ namespace TrenerUstawki
                 Canvas.SetLeft(strzalka, x + 0.012 * h);
                 Canvas.SetTop(strzalka, y - a * 0.6);
                 _plotno.Children.Add(strzalka);
+            }
+
+            // Najlepszy zakup (tury 1-3): mala zlota gwiazdka w lewym gornym rogu karty
+            if (najlepszy >= 0)
+            {
+                double x = w / 2 + (najlepszy - (ile - 1) / 2.0) * n.KarczmaOdstep * h;
+                double y = (n.KarczmaY - 0.075) * h;
+                double a = 0.03 * h;
+                var gwiazdka = new System.Windows.Shapes.Path
+                {
+                    Data = Geometry.Parse("M10,0 L12.9,6.9 L20,7.6 L14.6,12.3 L16.2,19.5 L10,15.7 L3.8,19.5 L5.4,12.3 L0,7.6 L7.1,6.9 Z"),
+                    Stretch = Stretch.Uniform,
+                    Width = a,
+                    Height = a,
+                    Fill = Styl.Zloty,
+                    Stroke = new SolidColorBrush(Color.FromRgb(40, 25, 0)),
+                    StrokeThickness = 1.2,
+                    Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 8, ShadowDepth = 0, Opacity = 0.9 }
+                };
+                Canvas.SetLeft(gwiazdka, x - 0.05 * h);
+                Canvas.SetTop(gwiazdka, y - a / 2);
+                _plotno.Children.Add(gwiazdka);
             }
 
             // Lepsze ustawienie: na stronnikach, ktorych warto przestawic, numer docelowego miejsca

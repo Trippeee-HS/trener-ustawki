@@ -9,6 +9,15 @@ using System.Text.RegularExpressions;
 
 namespace TrenerUstawki
 {
+    // Gracz na tablicy po lewej (miejsce w duo = miejsce druzyny 1-4)
+    public class WpisTablicy
+    {
+        public int Miejsce;
+        public string Karta;      // CardID bohatera
+        public string Nazwa;
+        public bool Ja;
+    }
+
     public class Rywal
     {
         public string Nazwa;
@@ -23,6 +32,10 @@ namespace TrenerUstawki
         public bool Duo;
         public int TurnLog;           // TURN gry z logu (log wyprzedza ekran)
         public int TurnNaEkranie;     // TURN, ktora Hearthstone faktycznie pokazuje (PowerTaskList); 0 = nie wiemy
+        public bool KoniecNaEkranie;  // Hearthstone juz pokazal koniec gry (po animacji ostatniej walki)
+        public List<KeyValuePair<string, string>> Wybor = new List<KeyValuePair<string, string>>();   // otwarty wybor w grze: nazwa, CardID
+        public List<WpisTablicy> Tablica = new List<WpisTablicy>();
+        public Dictionary<string, MigawkaWalki> PlanszeRywali = new Dictionary<string, MigawkaWalki>();   // CardID bohatera -> ostatnia walka
         public List<string> MojaReka = new List<string>();   // CardID kart w rece
         public SortedDictionary<int, int> WynikiRund = new SortedDictionary<int, int>();   // runda -> wygrana 1/0
         public List<int> NieuzytaMoc = new List<int>();
@@ -74,6 +87,9 @@ namespace TrenerUstawki
         private static readonly Regex RePlayerName = new Regex(@"^PlayerID=(\d+), PlayerName=(.*)$", RegexOptions.Compiled);
         private static readonly Regex ReKartaWNawiasie = new Regex(@"\bcardId=(\S+)", RegexOptions.Compiled);
         private static readonly Regex ReChoice = new Regex(@"Player=(.*?) TaskList=.*ChoiceType=MULLIGAN", RegexOptions.Compiled);
+        private static readonly Regex ReWybor = new Regex(@"^id=\d+ Player=(.*?) TaskList=\S* ChoiceType=GENERAL", RegexOptions.Compiled);
+        private readonly List<int> _wyborOpcje = new List<int>();
+        private bool _zbieramWybor;
 
         public const string ZnacznikNowejGry = "GameState.DebugPrintPower() - CREATE_GAME";
 
@@ -91,6 +107,7 @@ namespace TrenerUstawki
         private bool _ustawka;
         private bool _duo;
         private int _turnNaEkranie;
+        private bool _koniecNaEkranie;
         private Dictionary<string, MigawkaWalki> _planszaRywala = new Dictionary<string, MigawkaWalki>();   // rywal (CardID bohatera) -> ostatnia walka z nim
         private bool _jestGra;
         private int _biezaca;
@@ -142,6 +159,9 @@ namespace TrenerUstawki
             _planszaRywala = new Dictionary<string, MigawkaWalki>();
             _duo = false;
             _turnNaEkranie = 0;
+            _koniecNaEkranie = false;
+            _wyborOpcje.Clear();
+            _zbieramWybor = false;
             _zgloszonaRunda = -1;
             _kartyKarczmy = new HashSet<string>();
             _zbieramOpcje = false;
@@ -152,6 +172,11 @@ namespace TrenerUstawki
             // PowerTaskList = to, co Hearthstone wlasnie pokazuje na ekranie (po animacjach)
             if (linia.IndexOf("PowerTaskList.DebugPrintPower()", StringComparison.Ordinal) >= 0)
             {
+                if (linia.IndexOf("Entity=GameEntity tag=STATE value=COMPLETE", StringComparison.Ordinal) >= 0)
+                {
+                    _koniecNaEkranie = true;
+                    return;
+                }
                 const string znak = "Entity=GameEntity tag=TURN value=";
                 int k = linia.IndexOf(znak, StringComparison.Ordinal);
                 if (k >= 0)
@@ -192,8 +217,13 @@ namespace TrenerUstawki
                 Gra(tresc);
             else if (funkcja == "GameState.DebugPrintEntityChoices()")
                 Wybor(tresc);
+            else if (funkcja == "GameState.SendChoices()" || funkcja == "GameState.DebugPrintEntitiesChosen()")
+                _wyborOpcje.Clear();     // wybor zamkniety
             if (funkcja != "GameState.DebugPrintEntityChoices()")
+            {
                 _zbieramOpcje = false;
+                _zbieramWybor = false;
+            }
         }
 
         // Wybor bohatera: naglowek z ChoiceType=MULLIGAN, potem linie "Entities[i]=[... id=N ...]"
@@ -211,7 +241,25 @@ namespace TrenerUstawki
             }
             if (tresc.StartsWith("id=", StringComparison.Ordinal))
             {
-                _zbieramOpcje = false;   // inny wybor (np. odkrycie)
+                _zbieramOpcje = false;   // inny wybor (np. odkrycie, czasoskoczna karczma, przedmiot)
+                var mw = ReWybor.Match(tresc);
+                _zbieramWybor = mw.Success && _lokalny != null && mw.Groups[1].Value == _lokalny;
+                _wyborOpcje.Clear();
+                return;
+            }
+            if (_zbieramWybor && tresc.StartsWith("Entities[", StringComparison.Ordinal))
+            {
+                int i = tresc.IndexOf("=[", StringComparison.Ordinal);
+                if (i > 0)
+                {
+                    string odw = tresc.Substring(i + 1);
+                    int id = Rozwiaz(odw);
+                    var mk = ReKartaWNawiasie.Match(odw);
+                    if (id >= 0 && mk.Success && !_karty.ContainsKey(id))
+                        _karty[id] = mk.Groups[1].Value;
+                    if (id >= 0 && !_wyborOpcje.Contains(id))
+                        _wyborOpcje.Add(id);
+                }
                 return;
             }
             if (_zbieramOpcje && tresc.StartsWith("Entities[", StringComparison.Ordinal))
@@ -822,6 +870,7 @@ namespace TrenerUstawki
             s.Walka = turn > 0 && turn % 2 == 0;
             s.TurnLog = turn;
             s.TurnNaEkranie = _turnNaEkranie;
+            s.KoniecNaEkranie = _koniecNaEkranie;
 
             int pid = LokalnyPlayerId();
 
@@ -848,12 +897,33 @@ namespace TrenerUstawki
                     s.OpcjeBohatera.Add(new KeyValuePair<string, string>(NazwaKarty(id), k));
             }
 
+            // Otwarty wybor w trakcie gry (np. czasoskoczna karczma, przedmiot)
+            foreach (var id in _wyborOpcje)
+            {
+                string k;
+                if (_karty.TryGetValue(id, out k) && !string.IsNullOrEmpty(k))
+                    s.Wybor.Add(new KeyValuePair<string, string>(NazwaKarty(id), k));
+            }
+            // Ostatnie znane plansze rywali (kopia slownika - parser dziala w innym watku)
+            s.PlanszeRywali = new Dictionary<string, MigawkaWalki>(_planszaRywala);
+
             int encjaGracza;
             if (pid < 0 || !_encjeGraczy.TryGetValue(pid, out encjaGracza))
                 return s;
 
             var gracz = Encja(encjaGracza);
             int idBohatera = Liczba(gracz, "HERO_ENTITY");
+            // Tablica graczy po lewej: bohaterowie z miejscem na tablicy
+            foreach (var kv in _encje)
+            {
+                if (Tekst(kv.Value, "CARDTYPE") != "HERO" || Liczba(kv.Value, "PLAYER_ID") <= 0)
+                    continue;
+                int miejsce = Liczba(kv.Value, "PLAYER_LEADERBOARD_PLACE");
+                string kartaB;
+                if (miejsce <= 0 || !_karty.TryGetValue(kv.Key, out kartaB) || string.IsNullOrEmpty(kartaB))
+                    continue;
+                s.Tablica.Add(new WpisTablicy { Miejsce = miejsce, Karta = kartaB, Nazwa = NazwaKarty(kv.Key), Ja = kv.Key == idBohatera });
+            }
             var bohater = Encja(idBohatera);
             if (bohater != null)
             {

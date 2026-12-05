@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 26;
+        public const int Wersja = 27;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,11 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "27", "Naprawione: koniec gry (miejsce) nie pokazuje się już przed końcem animacji ostatniej walki",
+                    "Podgląd planszy rywala: najedź myszką na gracza na tablicy po lewej, żeby zobaczyć jego ostatnią znaną planszę",
+                    "Ocena wyboru: przy czasoskocznej karczmie i przedmiotach okienko z oceną każdej opcji (dane Firestone)",
+                    "Najlepszy zakup w turach 1–3: mała złota gwiazdka na karcie w karczmie (dane Firestone)",
+                    "Sesja w Tempo: ile MMR zdobyłeś i straciłeś w tej sesji (ranking z HDT, musi działać w tle)" },
             new[] { "26", "Nowa ikona Trenera (złota tarcza z T) – na pulpicie, przy zegarze i w autostarcie",
                     "Duo: niebieska strzałka „dla partnera” pokazuje się na samej karcie w karczmie",
                     "Lepsze ustawienie: numery docelowych miejsc pojawiają się na stronnikach na planszy, w okienku Walka tylko krótka linia",
