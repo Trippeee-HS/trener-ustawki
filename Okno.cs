@@ -228,8 +228,9 @@ namespace TrenerUstawki
                 if (_wybranyBuild != null && _stan.StartGry != _graWyboru)
                     _wybranyBuild = null;
                 Build wybrany = _wybranyBuild == null ? null : Buildy.Wszystkie.FirstOrDefault(b => b.Id == _wybranyBuild);
+                AktualizujPartnera();
                 _znaczniki.Aktualizuj(hsNaWierzchu && !WalkaNaEkranie() && _stan.WUstawce && !_stan.Walka && !_stan.Zakonczona && _stan.Tura > 0
-                                      ? _stan.Karczma : null, wybrany, _notatki);
+                                      ? _stan.Karczma : null, wybrany, _notatki, KartaDlaPartnera());
 
                 if (!widoczny)
                 {
@@ -454,6 +455,26 @@ namespace TrenerUstawki
             }
             var naj = licz.OrderByDescending(k => k.Value).ThenBy(k => k.Key, StringComparer.Ordinal).FirstOrDefault();
             return naj.Key == null ? new KeyValuePair<string, int>(null, 0) : naj;
+        }
+
+        // Dla strzalek w karczmie: czy karta jest plemienia, ktore zbiera partner (null = nie duo / nie wiemy)
+        private Func<string, bool> KartaDlaPartnera()
+        {
+            if (_partner == null || _stan == null || !_stan.Duo)
+                return null;
+            var pp = PlemiePartnera();
+            if (pp.Key == null || pp.Value < 2)
+                return null;
+            string plemie = pp.Key;
+            var st = _stan;
+            return id =>
+            {
+                var pl = Karty.Plemiona(id);
+                KeyValuePair<string, string> widziana;
+                if (pl == null && st.WidzianeKarty.TryGetValue(id, out widziana) && widziana.Value != null)
+                    pl = widziana.Value.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                return pl != null && (pl.Contains(plemie) || pl.Contains("ALL"));
+            };
         }
 
         // Czy karta pasuje partnerowi (jego plemie), a nam nie (nie nasze plemie i nie z wybranego buildu)

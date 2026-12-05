@@ -40,11 +40,12 @@ namespace TrenerUstawki
             };
         }
 
-        // karczma: (pozycja, CardID) od lewej; build: wybrany build albo null
-        public void Aktualizuj(List<KeyValuePair<int, string>> karczma, Build build, Notatki n)
+        // karczma: (pozycja, CardID) od lewej; build: wybrany build albo null;
+        // dlaPartnera: w duo - czy karta jest plemienia, ktore zbiera partner (null = brak)
+        public void Aktualizuj(List<KeyValuePair<int, string>> karczma, Build build, Notatki n, Func<string, bool> dlaPartnera)
         {
             Rect gra;
-            if (build == null || karczma == null || karczma.Count == 0 || !OknoStrzalki.ObszarGry(this, out gra) || gra.Height < 200)
+            if ((build == null && dlaPartnera == null) || karczma == null || karczma.Count == 0 || !OknoStrzalki.ObszarGry(this, out gra) || gra.Height < 200)
             {
                 if (IsVisible) Hide();
                 return;
@@ -52,14 +53,20 @@ namespace TrenerUstawki
 
             // Ktore karty z oferty sa w buildzie
             var trafienia = new List<Tuple<int, string>>();   // indeks w ofercie, rola
+            var partner = new List<int>();                    // indeksy kart dla partnera
             for (int i = 0; i < karczma.Count; i++)
             {
-                var kb = build.Karty.FirstOrDefault(k => k.Id == karczma[i].Value && k.Rola == "CORE")
-                         ?? build.Karty.FirstOrDefault(k => k.Id == karczma[i].Value);
-                if (kb != null)
-                    trafienia.Add(Tuple.Create(i, kb.Rola));
+                if (build != null)
+                {
+                    var kb = build.Karty.FirstOrDefault(k => k.Id == karczma[i].Value && k.Rola == "CORE")
+                             ?? build.Karty.FirstOrDefault(k => k.Id == karczma[i].Value);
+                    if (kb != null)
+                        trafienia.Add(Tuple.Create(i, kb.Rola));
+                }
+                if (dlaPartnera != null && dlaPartnera(karczma[i].Value))
+                    partner.Add(i);
             }
-            if (trafienia.Count == 0)
+            if (trafienia.Count == 0 && partner.Count == 0)
             {
                 if (IsVisible) Hide();
                 return;
@@ -77,7 +84,8 @@ namespace TrenerUstawki
             }
             Topmost = true;
 
-            string klucz = string.Join("|", trafienia.Select(t => t.Item1 + t.Item2).ToArray()) + "|" + karczma.Count + "|" + gra.Height
+            string klucz = string.Join("|", trafienia.Select(t => t.Item1 + t.Item2).ToArray()) + "|p" + string.Join(",", partner.Select(i => i.ToString()).ToArray())
+                           + "|" + karczma.Count + "|" + gra.Height
                            + "|" + n.KarczmaY + "|" + n.KarczmaOdstep;
             if (klucz == _klucz)
                 return;
@@ -134,6 +142,29 @@ namespace TrenerUstawki
                 Canvas.SetLeft(stos, x - stos.DesiredSize.Width / 2);
                 Canvas.SetTop(stos, y - r / 2);
                 _plotno.Children.Add(stos);
+            }
+
+            // Mala polprzezroczysta strzalka w prawo: ta karta pasuje partnerowi (jego plemie)
+            foreach (int i in partner)
+            {
+                double x = w / 2 + (i - (ile - 1) / 2.0) * n.KarczmaOdstep * h;
+                double y = (n.KarczmaY - 0.135) * h;
+                double a = 0.024 * h;
+                var strzalka = new System.Windows.Shapes.Path
+                {
+                    Data = Geometry.Parse("M0,0 L10,6 L0,12 L3,6 Z"),
+                    Stretch = Stretch.Uniform,
+                    Width = a,
+                    Height = a * 1.2,
+                    Fill = new SolidColorBrush(Color.FromRgb(143, 193, 255)),
+                    Stroke = new SolidColorBrush(Color.FromRgb(10, 20, 40)),
+                    StrokeThickness = 1,
+                    Opacity = 0.7,
+                    Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 6, ShadowDepth = 0, Opacity = 0.8 }
+                };
+                Canvas.SetLeft(strzalka, x + 0.03 * h);
+                Canvas.SetTop(strzalka, y - a * 0.6);
+                _plotno.Children.Add(strzalka);
             }
         }
     }
