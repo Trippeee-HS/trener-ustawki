@@ -63,10 +63,8 @@ namespace TrenerUstawki
         private readonly PanelOkno _panelWalka = new PanelOkno("walka", "Walka", 1652, 58, true, 232);
         private readonly PanelOkno _panelBuildy = new PanelOkno("buildy", "Build", 1652, 732, true, Kafelki.Szerokosc);
         private readonly PanelOkno _panelLobby = new PanelOkno("lobby", "Lobby", 12, 650, false, 198);
-        private readonly PanelOkno _panelPodsumowanie = new PanelOkno("podsumowanie", "Podsumowanie gry", 730, 190, false, 440);
         private const double TempoX = 1652, TempoY = 216;
         private bool _tempoZapisane;
-        private string _podsumowanieZamknieteDla;
         private string _wybranyBuild;      // Id buildu wybranego do grania
         private string _graWyboru;         // gra, w ktorej go wybrano
         private int _symWalka = -1;
@@ -157,7 +155,6 @@ namespace TrenerUstawki
                 _panelBuildy.Close();
                 _panelLobby.Close();
                 _panelWalka.Close();
-                _panelPodsumowanie.Close();
             };
         }
 
@@ -231,7 +228,6 @@ namespace TrenerUstawki
                     _panelBuildy.Schowaj();
                     _panelLobby.Schowaj();
                     _panelWalka.Schowaj();
-                    _panelPodsumowanie.Schowaj();
                     return;
                 }
                 UstawTempoDomyslnie();
@@ -244,8 +240,6 @@ namespace TrenerUstawki
                 _panelBuildy.Pokaz(wGrze ? WierszeBuildow(_widok, wybrany) : null, sk);
                 _panelLobby.Pokaz(wGrze ? WierszeLobby(_widok) : null, sk);
                 _panelWalka.Pokaz(wGrze && _notatki.SymulatorWalki ? WierszeWalki(_stan) : null, sk);
-                _panelPodsumowanie.Pokaz(_widok.WUstawce && _widok.Zakonczona && _widok.Miejsce > 0 && _podsumowanieZamknieteDla != _widok.StartGry
-                                         ? WierszePodsumowania(_widok) : null, sk);
             }
             catch (Exception ex)
             {
@@ -688,93 +682,6 @@ namespace TrenerUstawki
             int p = m.Nasi[i].Pozycja;
             m.Nasi[i].Pozycja = m.Nasi[j].Pozycja;
             m.Nasi[j].Pozycja = p;
-        }
-
-        // Podsumowanie po grze: tempo poziomow, walki, moc bohatera i wskazowki
-        private List<Wiersz> WierszePodsumowania(StanGry s)
-        {
-            var w = new List<Wiersz>();
-            string start = s.StartGry;
-            w.Add(new Wiersz("Miejsce: " + s.Miejsce + (s.Duo ? " (duo)" : ""), s.Miejsce <= (s.Duo ? 2 : 4) ? Zielony : Pomaranczowy, true) { Rozmiar = 16 });
-            try
-            {
-                var tryb = s.Duo ? "duo" : "solo";
-                var hist = Historia.Wczytaj().Where(h => h.Tryb == tryb).ToList();
-                if (hist.Count >= 3)
-                    w.Add(new Wiersz("Twoja średnia: " + hist.Average(h => h.Miejsce).ToString("0.0", CultureInfo.GetCultureInfo("pl-PL")) + " (" + hist.Count + " gier)", Szary, false));
-            }
-            catch (Exception) { }
-
-            var wskazowki = new List<string>();
-            int[] plan = { 0, 0, 2, 5, 7, 9, 11 };
-            w.Add(new Wiersz("", Bialy, false));
-            w.Add(new Wiersz("TEMPO POZIOMÓW", Zloty, true) { Rozmiar = 12 });
-            int najwiecejSpoznienia = 0, poziomSpoznienia = 0;
-            for (int p = 3; p <= 6; p++)
-            {
-                int t;
-                if (!s.TuraPoziomu.TryGetValue(p, out t)) continue;
-                int roznica = t - plan[p];
-                Brush k = roznica >= 2 ? Pomaranczowy : roznica <= -2 ? Niebieski : Zielony;
-                w.Add(new Wiersz("Poziom " + p + " w turze " + t + " (plan: " + plan[p] + ")" +
-                                 (roznica > 0 ? " – " + roznica + " " + (roznica == 1 ? "tura" : "tury") + " później" : roznica < 0 ? " – " + (-roznica) + " wcześniej" : ""), k, false));
-                if (roznica > najwiecejSpoznienia) { najwiecejSpoznienia = roznica; poziomSpoznienia = p; }
-            }
-            if (najwiecejSpoznienia >= 2)
-                wskazowki.Add("Poziom " + poziomSpoznienia + " wszedł o " + najwiecejSpoznienia + " tury za późno – w tej fazie gry częściej podnoś poziom.");
-
-            if (s.WynikiRund.Count > 0)
-            {
-                int wyg = s.WynikiRund.Count(x => x.Value == 1), prz = s.WynikiRund.Count - wyg;
-                int seria = 0, najdl = 0, koniec = 0;
-                foreach (var r in s.WynikiRund)
-                {
-                    seria = r.Value == 1 ? 0 : seria + 1;
-                    if (seria > najdl) { najdl = seria; koniec = r.Key; }
-                }
-                w.Add(new Wiersz("", Bialy, false));
-                w.Add(new Wiersz("WALKI", Zloty, true) { Rozmiar = 12 });
-                w.Add(new Wiersz("Wygrane: " + wyg + ", przegrane lub remisy: " + prz, Bialy, false));
-                if (najdl >= 3)
-                {
-                    int odT = koniec - najdl + 1;
-                    w.Add(new Wiersz("Najdłuższa seria bez wygranej: " + najdl + " (tury " + odT + "–" + koniec + ")", Pomaranczowy, false));
-                    // Czy seria zaczela sie zaraz po szybkim podniesieniu poziomu?
-                    var szybki = s.TuraPoziomu.Where(x => x.Key >= 3 && x.Value < plan[Math.Min(6, x.Key)] && x.Value >= odT - 2 && x.Value <= odT).ToList();
-                    if (szybki.Count > 0)
-                        wskazowki.Add("Seria porażek zaczęła się zaraz po szybkim poziomie " + szybki[0].Key + " – w takich momentach najpierw wzmocnij planszę.");
-                    else
-                        wskazowki.Add("W serii porażek (tury " + odT + "–" + koniec + ") lepiej wzmacniać planszę niż podnosić poziom.");
-                }
-            }
-
-            if (s.NieuzytaMoc.Count >= 2)
-            {
-                w.Add(new Wiersz("Moc bohatera nieużyta w " + s.NieuzytaMoc.Count + " turach (" + string.Join(", ", s.NieuzytaMoc.Take(6).Select(x => x.ToString()).ToArray()) + ")", Pomaranczowy, false));
-                if (s.NieuzytaMoc.Count >= 3)
-                    wskazowki.Add("Pamiętaj o mocy bohatera – to darmowa wartość w każdej turze.");
-            }
-
-            string moje = s.GlownePlemie;
-            if (moje != null)
-            {
-                int ilu = s.Rywale.Count(r => r.GlownePlemie == moje);
-                if (ilu >= 2)
-                    wskazowki.Add(Nazwa(moje) + " zbierało też " + ilu + " rywali – przy takiej konkurencji szybciej zmieniaj kierunek.");
-            }
-
-            if (wskazowki.Count > 0)
-            {
-                w.Add(new Wiersz("", Bialy, false));
-                w.Add(new Wiersz("WSKAZÓWKI NA NASTĘPNĄ GRĘ", Zloty, true) { Rozmiar = 12 });
-                foreach (var x in wskazowki.Take(3))
-                    w.Add(new Wiersz("• " + x, Bialy, false));
-            }
-            w.Add(new Wiersz("", Bialy, false));
-            var zamknij = new Wiersz("× Zamknij podsumowanie", Pomaranczowy, false);
-            zamknij.Klik = () => { _podsumowanieZamknieteDla = start; };
-            w.Add(zamknij);
-            return w;
         }
 
         // Okienko walki: szanse W/R/P jako pasek i szansa eliminacji (przed walka i po jej rozpoczeciu)

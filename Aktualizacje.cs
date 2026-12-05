@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 18;
+        public const int Wersja = 19;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,9 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "19", "Usunięte podsumowanie po grze",
+                    "Podgląd karty w buildzie bez białego tła",
+                    "Aktualizacje: gdy instalacja się nie uda, okno postępu się zamyka, a Trener próbuje ponownie za 30 minut" },
             new[] { "18", "Nowy wygląd: ciemne okienka ze złotymi tytułami, kafelki, pasek szans walki",
                     "Okienka ustawione tak, żeby nie zasłaniać gry (prawa kolumna i lewy dół, dopasowane do okna Hearthstone)",
                     "Walka i eliminacja w jednym okienku",
@@ -119,6 +122,8 @@ namespace TrenerUstawki
         private static volatile bool _trwa;
         private static DateTime _ostatnieSprawdzenie = DateTime.MinValue;
         private static List<string> _plikiDoPobrania;
+        private static int _nieudanaWersja;
+        private static DateTime _nieudanaKiedy = DateTime.MinValue;
 
         public static bool Wlaczone { get { return !string.IsNullOrEmpty(Repo); } }
 
@@ -177,6 +182,9 @@ namespace TrenerUstawki
                 return;
             if (DostepnaWersja > Wersja)
             {
+                // Po nieudanej probie nie powtarzamy co minute - dopiero recznie albo po 30 minutach
+                if (!wymus && DostepnaWersja == _nieudanaWersja && (DateTime.Now - _nieudanaKiedy).TotalMinutes < 30)
+                    return;
                 if (wymus || MoznaInstalowac())
                     Instaluj();
                 return;
@@ -255,21 +263,46 @@ namespace TrenerUstawki
                 Pliki.Loguj("Aktualizacja do wersji " + DostepnaWersja + " - budowanie");
                 Stan = "Instaluję wersję " + DostepnaWersja + "...";
                 ZglosPostep("Budowanie wersji " + DostepnaWersja + "... Trener uruchomi się ponownie za kilka sekund.", -1);
-                // zbuduj.bat w trybie cichym zamknie Trenera, zbuduje nowa wersje i ja uruchomi
-                Process.Start(new ProcessStartInfo("cmd.exe", "/c \"\"" + bat + "\" cicho\"")
+                // zbuduj.bat w trybie cichym zamknie Trenera, zbuduje nowa wersje i ja uruchomi.
+                // Jesli skrypt skonczy sie, a Trener dalej dziala, to budowanie sie nie udalo.
+                var proces = Process.Start(new ProcessStartInfo("cmd.exe", "/c \"\"" + bat + "\" cicho\"")
                 {
                     CreateNoWindow = true,
                     UseShellExecute = false,
                     WorkingDirectory = folder
                 });
+                int wersja = DostepnaWersja;
+                var straz = new Thread(() =>
+                {
+                    try
+                    {
+                        if (proces != null && !proces.WaitForExit(180000))
+                            Pliki.Loguj("Aktualizacja: budowanie trwa ponad 3 minuty");
+                    }
+                    catch (Exception) { }
+                    Nieudana(wersja, "budowanie nie powiodło się (szczegóły w blad_aktualizacji.txt)");
+                });
+                straz.IsBackground = true;
+                straz.Start();
             }
             catch (Exception ex)
             {
                 Pliki.Loguj("Aktualizacje (instalacja): " + ex.Message);
-                Stan = "Aktualizacja nie powiodła się (szczegóły w log.txt)";
-                ZglosPostep(null, 0);
-                _trwa = false;
+                Nieudana(DostepnaWersja, ex.Message);
             }
+        }
+
+        private static void Nieudana(int wersja, string powod)
+        {
+            Pliki.Loguj("Aktualizacja do wersji " + wersja + " nieudana: " + powod);
+            _nieudanaWersja = wersja;
+            _nieudanaKiedy = DateTime.Now;
+            Stan = "Aktualizacja nie powiodła się – spróbuję ponownie za 30 min";
+            ZglosPostep(null, 0);
+            _trwa = false;
+            var p = PoRecznymSprawdzeniu;
+            if (p != null)
+                p("Nie udało się zainstalować wersji " + wersja + ". Trener działa dalej na wersji " + Wersja + " i spróbuje ponownie za 30 minut.");
         }
     }
 

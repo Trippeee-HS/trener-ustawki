@@ -151,7 +151,16 @@ namespace TrenerUstawki
                     };
                 if (w.KartaId != null)
                 {
-                    tb.ToolTip = PodgladKarty(w.KartaId);
+                    // Sam obrazek karty, bez bialego tla dymka
+                    tb.ToolTip = new ToolTip
+                    {
+                        Content = PodgladKarty(w.KartaId),
+                        Background = Brushes.Transparent,
+                        BorderBrush = Brushes.Transparent,
+                        BorderThickness = new Thickness(0),
+                        Padding = new Thickness(0),
+                        HasDropShadow = false
+                    };
                     ToolTipService.SetInitialShowDelay(tb, 150);
                     ToolTipService.SetShowDuration(tb, 60000);
                     tb.Cursor = Cursors.Help;
