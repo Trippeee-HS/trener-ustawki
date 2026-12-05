@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 25;
+        public const int Wersja = 26;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,10 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "26", "Nowa ikona Trenera (złota tarcza z T) – na pulpicie, przy zegarze i w autostarcie",
+                    "Duo: niebieska strzałka „dla partnera” pokazuje się na samej karcie w karczmie",
+                    "Lepsze ustawienie: numery docelowych miejsc pojawiają się na stronnikach na planszy, w okienku Walka tylko krótka linia",
+                    "Duo: gdy gra nie podaje imienia bohatera partnera, Lobby pisze po prostu „Partner”" },
             new[] { "25", "Przegląd całego kodu – poprawki:",
                     "Aktualizacja zawsze w tle (wcześniej czasem zatrzymywała okienka i pasek postępu)",
                     "„Co nowego” pokazuje zmiany ze wszystkich wersji, które przeskoczyłeś",

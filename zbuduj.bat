@@ -25,9 +25,14 @@ set "WPF=%FW%\WPF"
 set "CEL=%LOCALAPPDATA%\TrenerUstawki"
 if not exist "%CEL%" mkdir "%CEL%"
 
+rem --- 1b. Ikona programu (zapisana tekstowo w ikona.txt, zeby przechodzila przez aktualizacje) ---
+set "IKONA="
+if exist "%~dp0ikona.txt" powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=(Get-Content -LiteralPath '%~dp0ikona.txt') -join ''; [IO.File]::WriteAllBytes('%CEL%\ikona.ico',[Convert]::FromBase64String($t))" >nul 2>&1
+if exist "%CEL%\ikona.ico" set "IKONA=/win32icon:"%CEL%\ikona.ico""
+
 rem --- 2. Kompilacja do pliku tymczasowego (stara wersja zostaje, jesli cos pojdzie nie tak) ---
 if not defined CICHO echo  Kompiluje...
-"%FW%\csc.exe" /nologo /target:winexe /optimize+ /codepage:65001 /out:"%CEL%\TrenerUstawki.nowy.exe" /r:"%WPF%\PresentationFramework.dll" /r:"%WPF%\PresentationCore.dll" /r:"%WPF%\WindowsBase.dll" /r:"%FW%\System.Xaml.dll" /r:System.Core.dll /r:System.Xml.dll /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:"%FW%\System.Web.Extensions.dll" "%~dp0*.cs" > "%~dp0blad_kompilacji.txt" 2>&1
+"%FW%\csc.exe" /nologo /target:winexe %IKONA% /optimize+ /codepage:65001 /out:"%CEL%\TrenerUstawki.nowy.exe" /r:"%WPF%\PresentationFramework.dll" /r:"%WPF%\PresentationCore.dll" /r:"%WPF%\WindowsBase.dll" /r:"%FW%\System.Xaml.dll" /r:System.Core.dll /r:System.Xml.dll /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:"%FW%\System.Web.Extensions.dll" "%~dp0*.cs" > "%~dp0blad_kompilacji.txt" 2>&1
 if errorlevel 1 goto blad_kompilacji
 del "%~dp0blad_kompilacji.txt" >nul 2>&1
 
@@ -42,11 +47,15 @@ set "DANE=%APPDATA%\TrenerUstawki"
 if not exist "%DANE%" mkdir "%DANE%"
 if not exist "%DANE%\notatki.txt" copy "%~dp0notatki.txt" "%DANE%\notatki.txt" >nul
 
-if defined CICHO goto uruchom_cicho
+rem --- 5. Skroty: pulpit i autostart z Windows (z ikona; odswiezane tez przy aktualizacji) ---
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Trener Ustawki.lnk'); $s.TargetPath=$env:LOCALAPPDATA+'\TrenerUstawki\TrenerUstawki.exe'; $s.WorkingDirectory=$env:LOCALAPPDATA+'\TrenerUstawki'; if(Test-Path ($env:LOCALAPPDATA+'\TrenerUstawki\ikona.ico')){$s.IconLocation=$env:LOCALAPPDATA+'\TrenerUstawki\ikona.ico,0'}; $s.Save()" >nul 2>&1
+set "AUTO="
+if exist "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Trener Ustawki.lnk" set "AUTO=1"
+if not defined CICHO set "AUTO=1"
+if defined AUTO powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Startup')+'\Trener Ustawki.lnk'); $s.TargetPath=$env:LOCALAPPDATA+'\TrenerUstawki\TrenerUstawki.exe'; $s.WorkingDirectory=$env:LOCALAPPDATA+'\TrenerUstawki'; $s.Arguments='/autostart'; if(Test-Path ($env:LOCALAPPDATA+'\TrenerUstawki\ikona.ico')){$s.IconLocation=$env:LOCALAPPDATA+'\TrenerUstawki\ikona.ico,0'}; $s.Save()" >nul 2>&1
+ie4uinit.exe -show >nul 2>&1
 
-rem --- 5. Skroty: pulpit i autostart z Windows ---
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop')+'\Trener Ustawki.lnk'); $s.TargetPath=$env:LOCALAPPDATA+'\TrenerUstawki\TrenerUstawki.exe'; $s.Save()" >nul 2>&1
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Startup')+'\Trener Ustawki.lnk'); $s.TargetPath=$env:LOCALAPPDATA+'\TrenerUstawki\TrenerUstawki.exe'; $s.Arguments='/autostart'; $s.Save()" >nul 2>&1
+if defined CICHO goto uruchom_cicho
 
 echo.
 echo  ==============================================
@@ -57,7 +66,7 @@ echo  Program:  %CEL%\TrenerUstawki.exe
 echo  Notatki:  %DANE%\notatki.txt
 echo  Na pulpicie jest skrot "Trener Ustawki".
 echo.
-echo  Ikona Trenera (zlote kolko z litera T) jest przy zegarze na pasku zadan.
+echo  Ikona Trenera (zlota tarcza z litera T) jest przy zegarze na pasku zadan.
 echo  Jesli jej nie widac, kliknij strzalke "^" obok zegara.
 echo  Prawy klik na ikonie = menu, tam tez "Zamknij Trenera".
 echo.

@@ -1,4 +1,4 @@
-25
+26
 Walki.cs
 Znaczniki.cs
 Symulator.cs
@@ -15,3 +15,4 @@ Aktualizacje.cs
 Styl.cs
 zbuduj.bat
 notatki.txt
+ikona.txt

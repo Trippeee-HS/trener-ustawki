@@ -230,8 +230,10 @@ namespace TrenerUstawki
                     _wybranyBuild = null;
                 Build wybrany = _wybranyBuild == null ? null : Buildy.Wszystkie.FirstOrDefault(b => b.Id == _wybranyBuild);
                 AktualizujPartnera();
-                _znaczniki.Aktualizuj(hsNaWierzchu && !WalkaNaEkranie() && _stan.WUstawce && !_stan.Walka && !_stan.Zakonczona && _stan.Tura > 0
-                                      ? _stan.Karczma : null, wybrany, _notatki, KartaDlaPartnera());
+                bool sklep = hsNaWierzchu && !WalkaNaEkranie() && _stan.WUstawce && !_stan.Walka && !_stan.Zakonczona && _stan.Tura > 0;
+                int[] ustawienie = sklep && _notatki.SymulatorWalki && _celUstawienia != null && _kluczPrzed != null && _ustawienieDla == _kluczPrzed
+                                   ? _celUstawienia : null;
+                _znaczniki.Aktualizuj(sklep ? _stan.Karczma : null, wybrany, _notatki, KartaDlaPartnera(), ustawienie);
 
                 if (!widoczny)
                 {
@@ -505,13 +507,17 @@ namespace TrenerUstawki
                 return w;
             var pp = PlemiePartnera();
             w.Add(new Wiersz("PARTNER", Zloty, true));
+            // Nazwy bohatera partnera czasem nie ma w logu (jest tylko numer karty)
+            string kto = _partner.NaszBohater;
+            if (string.IsNullOrEmpty(kto) || (kto.IndexOf(' ') < 0 && kto.IndexOf('_') >= 0))
+                kto = "Partner";
             if (pp.Key == null || pp.Value < 2)
             {
-                w.Add(new Wiersz(_partner.NaszBohater + ": mieszana plansza", Szary, false) { Rozmiar = 12.5 });
+                w.Add(new Wiersz(kto + ": mieszana plansza", Szary, false) { Rozmiar = 12.5 });
                 return w;
             }
             string plemie = Nazwa(pp.Key);
-            w.Add(new Wiersz(_partner.NaszBohater + " zbiera: " + plemie + " (" + pp.Value + "/" + _partner.Nasi.Count + ")", Niebieski, false) { Rozmiar = 12.5 });
+            w.Add(new Wiersz(kto + " zbiera: " + plemie + " (" + pp.Value + "/" + _partner.Nasi.Count + ")", Niebieski, false) { Rozmiar = 12.5 });
             var reka = s.MojaReka.Distinct().Where(k => DlaPartnera(k, pp.Key, s)).Select(k => Karty.Nazwa(k)).Where(n => !string.IsNullOrEmpty(n)).Take(3).ToList();
             if (reka.Count > 0)
                 w.Add(new Wiersz("Podaj partnerowi: " + string.Join(", ", reka.ToArray()), Zielony, true) { Rozmiar = 12.5 });
@@ -750,6 +756,8 @@ namespace TrenerUstawki
         // Podpowiedz ustawienia stronnikow: szukamy zamian miejsc, ktore poprawiaja szanse (w tle)
         private string _kluczUstawienia;
         private volatile string _podpowiedzUstawienia;
+        private volatile int[] _celUstawienia;      // dla stronnika na miejscu i+1: docelowe miejsce
+        private volatile string _ustawienieDla;     // dla jakiej planszy (klucz) jest _celUstawienia
 
         private string PodpowiedzUstawienia(MigawkaWalki m)
         {
@@ -760,6 +768,8 @@ namespace TrenerUstawki
             {
                 _kluczUstawienia = klucz;
                 _podpowiedzUstawienia = null;
+                _celUstawienia = null;
+                _ustawienieDla = null;
                 var kopia = new MigawkaWalki
                 {
                     Walka = m.Walka, Tura = m.Tura, NaszPoziom = m.NaszPoziom, IchPoziom = m.IchPoziom,
@@ -804,10 +814,10 @@ namespace TrenerUstawki
                     return;
                 if (najlepsza - start >= 0.05)
                 {
-                    var nazwy = m.Nasi.OrderBy(x => x.Pozycja)
-                                      .Select(x => x.Karta == null ? "?" : (Karty.Nazwa(x.Karta.EndsWith("_G") ? x.Karta.Substring(0, x.Karta.Length - 2) : x.Karta) ?? "?"))
-                                      .ToArray();
-                    _podpowiedzUstawienia = "Lepsze ustawienie (+" + Math.Round((najlepsza - start) * 100) + " pkt wygranej przed poprawką): " + string.Join(", ", nazwy);
+                    // Numery docelowych miejsc pokazujemy na stronnikach na planszy; w okienku tylko krotka linia
+                    _celUstawienia = m.Nasi.Select(x => x.Pozycja).ToArray();
+                    _ustawienieDla = klucz;
+                    _podpowiedzUstawienia = "Lepsze ustawienie: +" + Math.Round((najlepsza - start) * 100) + " pkt – przestaw stronników według numerów na planszy.";
                 }
             }
             catch (Exception ex)
@@ -1219,7 +1229,7 @@ namespace TrenerUstawki
 
                 _ikona = new System.Windows.Forms.NotifyIcon
                 {
-                    Icon = NarysujIkone(),
+                    Icon = IkonaProgramu(),
                     Text = "Trener Ustawki (prawy klik: menu)",
                     ContextMenuStrip = menu,
                     Visible = true
@@ -1259,6 +1269,22 @@ namespace TrenerUstawki
         {
             _pokazDo = DateTime.Now.AddSeconds(20);
             Odswiez();
+        }
+
+        // Ikona programu (zlota tarcza z T) zapisana przy budowaniu obok exe; zapasowo rysowana
+        private static System.Drawing.Icon IkonaProgramu()
+        {
+            try
+            {
+                string plik = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ikona.ico");
+                if (File.Exists(plik))
+                    return new System.Drawing.Icon(plik, System.Windows.Forms.SystemInformation.SmallIconSize);
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("Ikona programu: " + ex.Message);
+            }
+            return NarysujIkone();
         }
 
         // Prosta ikona: zlote kolko z litera T
