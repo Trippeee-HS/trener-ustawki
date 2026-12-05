@@ -45,6 +45,7 @@ namespace TrenerUstawki
         private System.Windows.Forms.NotifyIcon _ikona;
         private System.Windows.Forms.ToolStripMenuItem _ikonaAutostart;
         private System.Windows.Forms.ToolStripMenuItem _ikonaZawsze;
+        private System.Windows.Forms.ToolStripMenuItem _ikonaBlokada;
         private System.Windows.Forms.ToolStripMenuItem _ikonaAktualizacja;
         private readonly bool _autostart;
 
@@ -92,12 +93,19 @@ namespace TrenerUstawki
             _tresc = new StackPanel { Width = 232 };
             var ramka = Styl.Ramka(_tresc, new Thickness(11, 8, 11, 10));
             ramka.LayoutTransform = _skala;
-            ramka.Cursor = Cursors.SizeAll;
+            ramka.Cursor = Uklad.Zablokowane ? Cursors.Arrow : Cursors.SizeAll;
             Content = ramka;
+            Uklad.ZmianaBlokady += delegate
+            {
+                ramka.Cursor = Uklad.Zablokowane ? Cursors.Arrow : Cursors.SizeAll;
+                _ostatniWidok = null;    // przerysuj klodke w tytule
+                if (_ikonaBlokada != null) _ikonaBlokada.Checked = Uklad.Zablokowane;
+            };
             Uklad.Przywrocono += delegate { _tempoZapisane = false; UstawTempoDomyslnie(); };
 
             MouseLeftButtonDown += (s, e) =>
             {
+                if (Uklad.Zablokowane) return;
                 try { DragMove(); _tempoZapisane = true; ZapiszPozycje(); }
                 catch (Exception) { }
             };
@@ -190,7 +198,8 @@ namespace TrenerUstawki
                 // W czasie animacji walki pokazujemy stan sprzed walki (bez spoilerow: zycie, koniec gry)
                 _widok = WalkaNaEkranie() && _stanPrzedWalka != null ? _stanPrzedWalka : _stan;
                 Bohaterowie.TrybDuo = _widok.Duo;
-                Aktualizacje.TrwaGra = _stan.WUstawce && !_stan.Zakonczona;
+                // Aktualizacja moze wejsc w menu, w kolejce i przy wyborze bohatera; czekamy tylko w trakcie rund
+                Aktualizacje.TrwaGra = _stan.WUstawce && !_stan.Zakonczona && _stan.Tura >= 1;
 
                 if ((DateTime.Now - _ostatniaMinuta).TotalSeconds > 60)
                 {
@@ -329,7 +338,7 @@ namespace TrenerUstawki
                 {
                     // "TRENER USTAWKI  -  tura 7  (walka)" -> tytul i dopisek
                     int k = t.IndexOf("  -  ", StringComparison.Ordinal);
-                    _tresc.Children.Add(Styl.Tytul(k > 0 ? "Tempo" : t, k > 0 ? t.Substring(k + 5).Trim() : null));
+                    _tresc.Children.Add(Styl.Tytul(k > 0 ? "Tempo" : t, k > 0 ? t.Substring(k + 5).Trim() : null, Styl.Klodka()));
                 }
                 else if (ReferenceEquals(l.Item2, Zloty) && l.Item3 && t == t.ToUpperInvariant())
                     _tresc.Children.Add(Styl.Sekcja(t));
@@ -1048,6 +1057,9 @@ namespace TrenerUstawki
                 var strz = new System.Windows.Forms.ToolStripMenuItem("Ustaw strzałkę ulepszenia");
                 strz.Click += delegate { _strzalka.ZacznijKalibracje(); };
                 menu.Items.Add(strz);
+                _ikonaBlokada = new System.Windows.Forms.ToolStripMenuItem("Zablokuj okienka (nie da się ich przesunąć)") { Checked = Uklad.Zablokowane };
+                _ikonaBlokada.Click += delegate { Dispatcher.BeginInvoke(new Action(() => Uklad.UstawBlokade(!Uklad.Zablokowane))); };
+                menu.Items.Add(_ikonaBlokada);
                 var uklad = new System.Windows.Forms.ToolStripMenuItem("Przywróć domyślny układ okienek");
                 uklad.Click += delegate { Dispatcher.BeginInvoke(new Action(Uklad.Przywroc)); };
                 menu.Items.Add(uklad);
@@ -1071,6 +1083,7 @@ namespace TrenerUstawki
                 {
                     _ikonaAutostart.Checked = Autostart.Wlaczony;
                     _ikonaZawsze.Checked = _zawszeZMenu;
+                    _ikonaBlokada.Checked = Uklad.Zablokowane;
                 };
 
                 _ikona = new System.Windows.Forms.NotifyIcon

@@ -19,6 +19,9 @@ namespace TrenerUstawki
         [STAThread]
         public static void Main(string[] args)
         {
+            // Folder roboczy = folder programu (inaczej Trener blokuje folder aktualizacji, z ktorego go uruchomiono)
+            try { Directory.SetCurrentDirectory(AppDomain.CurrentDomain.BaseDirectory); }
+            catch (Exception) { }
             bool nowy;
             using (var mutex = new Mutex(true, "TrenerUstawki_jedna_instancja", out nowy))
             {

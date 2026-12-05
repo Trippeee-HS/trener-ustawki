@@ -764,6 +764,22 @@ namespace TrenerUstawki
             return _karty.TryGetValue(id, out k) ? k : null;
         }
 
+        // Numer zwyklej wersji karty: "BG20_101_G" -> "BG20_101", "TB_BaconUps_093" -> zwykla karta o tej samej nazwie
+        private string Bazowa(string karta, int id, StanGry s)
+        {
+            if (karta.EndsWith("_G", StringComparison.Ordinal))
+                return karta.Substring(0, karta.Length - 2);
+            if (!karta.StartsWith("TB_BaconUps", StringComparison.Ordinal))
+                return karta;
+            string nazwa;
+            if (!_nazwy.TryGetValue(id, out nazwa) || string.IsNullOrEmpty(nazwa))
+                return karta;
+            foreach (var kv in s.WidzianeKarty)
+                if (kv.Value.Key == nazwa && !kv.Key.StartsWith("TB_BaconUps", StringComparison.Ordinal))
+                    return kv.Key;
+            return Karty.ZwyklaPoNazwie(nazwa) ?? karta;
+        }
+
         private string NazwaKarty(int id)
         {
             string n;
@@ -872,7 +888,7 @@ namespace TrenerUstawki
                 if (!s.Walka && kontroler != pid && strefa == "PLAY" && !string.IsNullOrEmpty(karta)
                     && (stronnik || Tekst(t, "CARDTYPE") == "BATTLEGROUND_SPELL") && Liczba(t, "ZONE_POSITION") > 0)
                 {
-                    string kb = karta.EndsWith("_G", StringComparison.Ordinal) ? karta.Substring(0, karta.Length - 2) : karta;
+                    string kb = Bazowa(karta, kv.Key, s);
                     s.Karczma.Add(new KeyValuePair<int, string>(Liczba(t, "ZONE_POSITION"), kb));
                     // Karczma oferuje tylko plemiona z lobby: stronnik jednego plemienia od razu je potwierdza
                     if (stronnik)
@@ -923,12 +939,12 @@ namespace TrenerUstawki
                 // Baza kart (polskie nazwy i plemiona) oraz karty gracza do buildow
                 if (stronnik && !string.IsNullOrEmpty(karta))
                 {
-                    string bazowa = karta.EndsWith("_G", StringComparison.Ordinal) ? karta.Substring(0, karta.Length - 2) : karta;
+                    string bazowa = Bazowa(karta, kv.Key, s);
                     if (zPuli)
                         s.KartyWPuli.Add(bazowa);
                     if (naPlanszy || wRece)
                         s.MojeKarty.Add(bazowa);
-                    if (bazowa == karta)
+                    if (bazowa == karta && !karta.StartsWith("TB_BaconUps", StringComparison.Ordinal))
                     {
                         string nz;
                         _nazwy.TryGetValue(kv.Key, out nz);
@@ -944,7 +960,7 @@ namespace TrenerUstawki
 
                 // Kandydaci do potrojenia: zwykle (nie zlote) kopie tej samej karty
                 if ((naPlanszy || wRece) && !string.IsNullOrEmpty(karta)
-                    && !karta.EndsWith("_G", StringComparison.Ordinal) && Tekst(t, "PREMIUM") != "1")
+                    && !karta.EndsWith("_G", StringComparison.Ordinal) && !karta.StartsWith("TB_BaconUps", StringComparison.Ordinal) && Tekst(t, "PREMIUM") != "1")
                 {
                     Dodaj(kopie, karta);
                     if (!nazwaKopii.ContainsKey(karta) || _nazwy.ContainsKey(kv.Key))

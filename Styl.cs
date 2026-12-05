@@ -52,9 +52,14 @@ namespace TrenerUstawki
         }
 
         // Pasek tytulu: zloty napis kapitalikami i cienka linia pod spodem
-        public static FrameworkElement Tytul(string tekst, string dopisek)
+        public static FrameworkElement Tytul(string tekst, string dopisek, FrameworkElement prawy = null)
         {
             var rzad = new DockPanel { LastChildFill = true };
+            if (prawy != null)
+            {
+                DockPanel.SetDock(prawy, Dock.Right);
+                rzad.Children.Add(prawy);
+            }
             if (!string.IsNullOrEmpty(dopisek))
             {
                 var d = new TextBlock { Text = dopisek, Foreground = Szary, FontFamily = Tekstowa, FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
@@ -73,6 +78,26 @@ namespace TrenerUstawki
             calosc.Children.Add(rzad);
             calosc.Children.Add(new Border { Height = 1, Background = linia, Margin = new Thickness(0, 4, 0, 0) });
             return calosc;
+        }
+
+        // Klodka w tytule: klik blokuje / odblokowuje przesuwanie wszystkich okienek
+        public static TextBlock Klodka()
+        {
+            var k = new TextBlock
+            {
+                FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 11, Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center, Cursor = System.Windows.Input.Cursors.Hand
+            };
+            Action odswiez = () =>
+            {
+                k.Text = Uklad.Zablokowane ? "\uE72E" : "\uE785";
+                k.Foreground = Uklad.Zablokowane ? Zloty : Szary;
+                k.ToolTip = Uklad.Zablokowane ? "Okienka zablokowane – kliknij, żeby odblokować" : "Kliknij, żeby zablokować okienka w miejscu";
+            };
+            odswiez();
+            k.Tag = odswiez;
+            k.MouseLeftButtonDown += (s, e) => { e.Handled = true; Uklad.UstawBlokade(!Uklad.Zablokowane); };
+            return k;
         }
 
         // Naglowek sekcji wewnatrz okienka
@@ -194,6 +219,37 @@ namespace TrenerUstawki
         }
 
         public static event Action Przywrocono;
+
+        // Blokada przesuwania okienek (zapamietana miedzy uruchomieniami)
+        private static string PlikBlokady { get { return Path.Combine(Pliki.Folder, "zablokowane.txt"); } }
+        private static bool? _zablokowane;
+        public static event Action ZmianaBlokady;
+
+        public static bool Zablokowane
+        {
+            get
+            {
+                if (_zablokowane == null)
+                {
+                    try { _zablokowane = File.Exists(PlikBlokady); }
+                    catch (Exception) { _zablokowane = false; }
+                }
+                return _zablokowane.Value;
+            }
+        }
+
+        public static void UstawBlokade(bool zablokuj)
+        {
+            _zablokowane = zablokuj;
+            try
+            {
+                if (zablokuj) File.WriteAllText(PlikBlokady, "1");
+                else if (File.Exists(PlikBlokady)) File.Delete(PlikBlokady);
+            }
+            catch (Exception) { }
+            var h = ZmianaBlokady;
+            if (h != null) h();
+        }
 
         public static void Przywroc()
         {

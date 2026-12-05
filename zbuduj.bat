@@ -69,6 +69,7 @@ pause
 exit /b 0
 
 :uruchom_cicho
+cd /d "%CEL%"
 start "" "%CEL%\TrenerUstawki.exe" /zaktualizowano
 exit /b 0
 
@@ -107,5 +108,6 @@ copy /y "%~dp0blad_kompilacji.txt" "%APPDATA%\TrenerUstawki\blad_aktualizacji.tx
 exit /b 1
 
 :blad_podmiany_cicho
+cd /d "%CEL%"
 start "" "%CEL%\TrenerUstawki.exe"
 exit /b 1

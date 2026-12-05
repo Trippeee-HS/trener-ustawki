@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 19;
+        public const int Wersja = 20;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,9 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "20", "Złote karty liczą się w buildzie (także stare złote karty z innym numerem)",
+                    "Kłódka w tytule okienek i w menu ikony: blokuje przesuwanie okienek",
+                    "Aktualizacje: naprawione blokowanie folderu, sprawdzanie co 5 minut, instalacja także w kolejce i przy wyborze bohatera" },
             new[] { "19", "Usunięte podsumowanie po grze",
                     "Podgląd karty w buildzie bez białego tła",
                     "Aktualizacje: gdy instalacja się nie uda, okno postępu się zamyka, a Trener próbuje ponownie za 30 minut" },
@@ -189,7 +192,7 @@ namespace TrenerUstawki
                     Instaluj();
                 return;
             }
-            if (!wymus && (DateTime.Now - _ostatnieSprawdzenie).TotalMinutes < 20)
+            if (!wymus && (DateTime.Now - _ostatnieSprawdzenie).TotalMinutes < 5)
                 return;
             _ostatnieSprawdzenie = DateTime.Now;
             _trwa = true;
@@ -234,9 +237,19 @@ namespace TrenerUstawki
             _trwa = true;
             try
             {
+                // Stary folder bywa zablokowany (Trener uruchomiony ze starej wersji ma go jako folder roboczy),
+                // wiec gdy nie da sie go usunac, bierzemy nowy folder obok
                 string folder = FolderAktualizacji;
-                if (Directory.Exists(folder))
-                    Directory.Delete(folder, true);
+                try
+                {
+                    if (Directory.Exists(folder))
+                        Directory.Delete(folder, true);
+                }
+                catch (Exception)
+                {
+                    folder = FolderAktualizacji + "_" + DateTime.Now.ToString("yyyyMMddHHmmss");
+                }
+                SprzatnijStare(folder);
                 Directory.CreateDirectory(folder);
 
                 int nr = 0;
@@ -290,6 +303,18 @@ namespace TrenerUstawki
                 Pliki.Loguj("Aktualizacje (instalacja): " + ex.Message);
                 Nieudana(DostepnaWersja, ex.Message);
             }
+        }
+
+        private static void SprzatnijStare(string zostaw)
+        {
+            try
+            {
+                string rodzic = Path.GetDirectoryName(FolderAktualizacji);
+                foreach (var d in Directory.GetDirectories(rodzic, "aktualizacja_*"))
+                    if (!string.Equals(d, zostaw, StringComparison.OrdinalIgnoreCase))
+                        try { Directory.Delete(d, true); } catch (Exception) { }
+            }
+            catch (Exception) { }
         }
 
         private static void Nieudana(int wersja, string powod)

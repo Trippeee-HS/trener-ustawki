@@ -100,6 +100,21 @@ namespace TrenerUstawki
         }
 
         // Polska nazwa karty z logow albo null
+        // Zlote karty starego typu (TB_BaconUps_123) maja inny numer niz zwykle - szukamy zwyklej po nazwie
+        public static string ZwyklaPoNazwie(string nazwa)
+        {
+            if (string.IsNullOrEmpty(nazwa))
+                return null;
+            lock (Blokada)
+            {
+                Wczytaj();
+                foreach (var kv in _karty)
+                    if (kv.Value[0] == nazwa && !kv.Key.StartsWith("TB_BaconUps", StringComparison.Ordinal))
+                        return kv.Key;
+            }
+            return null;
+        }
+
         public static string Nazwa(string karta)
         {
             lock (Blokada)

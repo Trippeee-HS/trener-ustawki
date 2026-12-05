@@ -61,15 +61,23 @@ namespace TrenerUstawki
             ResizeMode = ResizeMode.NoResize;
             SizeToContent = SizeToContent.WidthAndHeight;
 
+            var klodka = Styl.Klodka();
             var pasek = new Border
             {
-                Child = Styl.Tytul(tytul, null),
-                Background = Brushes.Transparent,
-                Cursor = Cursors.SizeAll,
-                ToolTip = "Przeciągnij, żeby przesunąć"
+                Child = Styl.Tytul(tytul, null, klodka),
+                Background = Brushes.Transparent
             };
+            Action blokada = () =>
+            {
+                ((Action)klodka.Tag)();
+                pasek.Cursor = Uklad.Zablokowane ? Cursors.Arrow : Cursors.SizeAll;
+                pasek.ToolTip = Uklad.Zablokowane ? null : "Przeciągnij, żeby przesunąć";
+            };
+            blokada();
+            Uklad.ZmianaBlokady += delegate { blokada(); };
             pasek.MouseLeftButtonDown += (s, e) =>
             {
+                if (Uklad.Zablokowane) return;
                 try { DragMove(); ZapiszPozycje(); }
                 catch (Exception) { }
             };
