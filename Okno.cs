@@ -241,7 +241,7 @@ namespace TrenerUstawki
                     return;
                 }
                 bool wGrze = _widok.WUstawce && _widok.Tura > 0 && !_widok.Zakonczona;
-                // W czasie walki na ekranie zostaje tylko okienko Walka (i Lobby)
+                // W czasie walki chowa sie tylko Tempo (Build, Walka i Lobby zostaja)
                 bool walkaWidoczna = wGrze && WalkaNaEkranie();
                 AktualizujPartnera();
                 if (walkaWidoczna && !_zawszeZMenu)
@@ -256,7 +256,7 @@ namespace TrenerUstawki
                     Topmost = true;
                     Rysuj();
                 }
-                _panelBuildy.Pokaz(wGrze && !walkaWidoczna ? WierszeBuildow(_widok, wybrany) : null, sk);
+                _panelBuildy.Pokaz(wGrze ? WierszeBuildow(_widok, wybrany) : null, sk);
                 _panelLobby.Pokaz(wGrze ? WierszeLobby(_widok) : null, sk);
                 _panelWalka.Pokaz(wGrze && _notatki.SymulatorWalki ? WierszeWalki(_stan) : null, sk);
             }
