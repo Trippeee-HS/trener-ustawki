@@ -239,14 +239,23 @@ namespace TrenerUstawki
                     _panelWalka.Schowaj();
                     return;
                 }
-                UstawTempoDomyslnie();
-                if (Visibility != Visibility.Visible)
-                    Show();
-                Topmost = true;
-
-                Rysuj();
                 bool wGrze = _widok.WUstawce && _widok.Tura > 0 && !_widok.Zakonczona;
-                _panelBuildy.Pokaz(wGrze ? WierszeBuildow(_widok, wybrany) : null, sk);
+                // W czasie walki na ekranie zostaje tylko okienko Walka (i Lobby)
+                bool walkaWidoczna = wGrze && WalkaNaEkranie();
+                AktualizujPartnera();
+                if (walkaWidoczna && !_zawszeZMenu)
+                {
+                    if (Visibility == Visibility.Visible) Hide();
+                }
+                else
+                {
+                    UstawTempoDomyslnie();
+                    if (Visibility != Visibility.Visible)
+                        Show();
+                    Topmost = true;
+                    Rysuj();
+                }
+                _panelBuildy.Pokaz(wGrze && !walkaWidoczna ? WierszeBuildow(_widok, wybrany) : null, sk);
                 _panelLobby.Pokaz(wGrze ? WierszeLobby(_widok) : null, sk);
                 _panelWalka.Pokaz(wGrze && _notatki.SymulatorWalki ? WierszeWalki(_stan) : null, sk);
             }
@@ -399,6 +408,89 @@ namespace TrenerUstawki
 
         }
 
+        // --- Duo: plansza partnera (z jego ostatniej walki) ---
+        private MigawkaWalki _partner;
+        private string _partnerGra, _mojBohater;
+
+        private void AktualizujPartnera()
+        {
+            var s = _stan;
+            if (s == null || !s.WUstawce || !s.Duo)
+            {
+                _partner = null;
+                return;
+            }
+            if (_partnerGra != s.StartGry)
+            {
+                _partner = null;
+                _mojBohater = null;
+                _partnerGra = s.StartGry;
+            }
+            // W czasie walki partnera Hearthstone podmienia nam bohatera - zapamietujemy naszego z fazy zakupow
+            if (!s.Walka && !string.IsNullOrEmpty(s.Bohater))
+                _mojBohater = s.Bohater;
+            if (_mojBohater == null || s.Bitwy == null)
+                return;
+            foreach (var b in s.Bitwy)
+                if (!string.IsNullOrEmpty(b.NaszBohater) && b.NaszBohater != _mojBohater && b.Nasi.Count > 0)
+                    _partner = b;
+        }
+
+        // Glowne plemie partnera i ile ma takich stronnikow
+        private KeyValuePair<string, int> PlemiePartnera()
+        {
+            var licz = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var m in _partner.Nasi)
+            {
+                var pl = m.Karta == null ? null : Karty.Plemiona(m.Karta);
+                if (pl == null) continue;
+                foreach (var p in pl)
+                    if (p != "ALL" && p.Length > 0)
+                    {
+                        int n;
+                        licz.TryGetValue(p, out n);
+                        licz[p] = n + 1;
+                    }
+            }
+            var naj = licz.OrderByDescending(k => k.Value).ThenBy(k => k.Key, StringComparer.Ordinal).FirstOrDefault();
+            return naj.Key == null ? new KeyValuePair<string, int>(null, 0) : naj;
+        }
+
+        // Czy karta pasuje partnerowi (jego plemie), a nam nie (nie nasze plemie i nie z wybranego buildu)
+        private bool DlaPartnera(string karta, string plemiePartnera, StanGry s)
+        {
+            var pl = Karty.Plemiona(karta);
+            if (pl == null || !pl.Contains(plemiePartnera))
+                return false;
+            if (s.GlownePlemie != null && (pl.Contains(s.GlownePlemie) || pl.Contains("ALL")))
+                return false;
+            Build wybrany = _wybranyBuild == null ? null : Buildy.Wszystkie.FirstOrDefault(b => b.Id == _wybranyBuild);
+            return wybrany == null || !wybrany.Karty.Any(k => k.Id == karta);
+        }
+
+        private List<Wiersz> WierszePartnera(StanGry s)
+        {
+            var w = new List<Wiersz>();
+            if (!s.Duo || _partner == null)
+                return w;
+            var pp = PlemiePartnera();
+            w.Add(new Wiersz("PARTNER", Zloty, true));
+            if (pp.Key == null || pp.Value < 2)
+            {
+                w.Add(new Wiersz(_partner.NaszBohater + ": mieszana plansza", Szary, false) { Rozmiar = 12.5 });
+                return w;
+            }
+            string plemie = Nazwa(pp.Key);
+            w.Add(new Wiersz(_partner.NaszBohater + " zbiera: " + plemie + " (" + pp.Value + "/" + _partner.Nasi.Count + ")", Niebieski, false) { Rozmiar = 12.5 });
+            var reka = s.MojaReka.Distinct().Where(k => DlaPartnera(k, pp.Key, s)).Select(k => Karty.Nazwa(k)).Where(n => !string.IsNullOrEmpty(n)).Take(3).ToList();
+            if (reka.Count > 0)
+                w.Add(new Wiersz("Podaj partnerowi: " + string.Join(", ", reka.ToArray()), Zielony, true) { Rozmiar = 12.5 });
+            var karczma = s.Karczma.Select(k => k.Value).Distinct().Where(k => DlaPartnera(k, pp.Key, s)).Select(k => Karty.Nazwa(k)).Where(n => !string.IsNullOrEmpty(n)).Take(3).ToList();
+            if (karczma.Count > 0)
+                w.Add(new Wiersz("W karczmie dla partnera: " + string.Join(", ", karczma.ToArray()), Szary, false) { Rozmiar = 12.5 });
+            return w;
+        }
+
         // Lobby: plemiona w grze i co zbieraja rywale (plakietki)
         private List<Wiersz> WierszeLobby(StanGry s)
         {
@@ -434,6 +526,7 @@ namespace TrenerUstawki
                         w.Add(new Wiersz(Nazwa(moje) + " zbiera też " + ilu + " rywali – karty będą rzadsze.", Pomaranczowy, false) { Rozmiar = 12.5 });
                 }
             }
+            w.AddRange(WierszePartnera(s));
             return w;
         }
 
@@ -551,6 +644,10 @@ namespace TrenerUstawki
         // Czy animacja walki prawdopodobnie jeszcze trwa
         private bool WalkaNaEkranie()
         {
+            // Dokladnie: Hearthstone zapisuje w logu (PowerTaskList), ktora ture wlasnie pokazuje
+            var st = _stan;
+            if (st != null && st.WUstawce && !st.Zakonczona && st.TurnNaEkranie > 0 && st.TurnLog > 0)
+                return st.TurnNaEkranie % 2 == 0 || st.TurnNaEkranie < st.TurnLog;
             if (DateTime.Now >= _walkaDo)
                 return false;
             // Zakup w nastepnej turze (mniej zlota) = walka juz sie skonczyla

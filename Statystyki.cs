@@ -4,9 +4,11 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text;
+using System.Xml;
 
 namespace TrenerUstawki
 {
@@ -103,6 +105,34 @@ td{padding:6px 8px;border-bottom:1px solid #24242f}
             }
             sb.Append("</div>");
 
+            // Ranking (MMR) z HDT i trend sredniego miejsca
+            var ranking = Ranking.Wczytaj(duo);
+            sb.Append("<h2>Ranking</h2>");
+            if (ranking.Count >= 2)
+            {
+                sb.Append("<div class='uwaga'>Ranking po każdej grze (" + ranking.Count + " gier). Teraz: <b style='color:#fff'>" + ranking.Last().Value +
+                          "</b>, zmiana od początku wykresu: " + Zmiana(ranking.Last().Value - ranking.First().Value) + ".</div>");
+                sb.Append(Wykres(ranking.Select(r => (double)r.Value).ToList(),
+                                 ranking.Select(r => r.Key.ToString("dd.MM HH:mm", PL)).ToList(), "#e8c04a", false, "0"));
+            }
+            else
+                sb.Append("<div class='uwaga'>Hearthstone nie zapisuje rankingu w logach. Trener bierze go z Hearthstone Deck Trackera – " +
+                          "jeśli HDT jest włączony podczas gry, wykres rankingu pojawi się tutaj po kilku grach.</div>");
+            if (n >= 5)
+            {
+                var srednie = new List<double>();
+                var podpisy = new List<string>();
+                for (int i = 0; i < n; i++)
+                {
+                    var okno = gry.Skip(Math.Max(0, i - 9)).Take(i - Math.Max(0, i - 9) + 1).ToList();
+                    srednie.Add(okno.Average(g => g.Miejsce));
+                    podpisy.Add(gry[i].Data);
+                }
+                var pokaz = srednie.Skip(Math.Max(0, n - 60)).ToList();
+                sb.Append("<div class='uwaga' style='margin-top:14px'>Średnie miejsce z ostatnich 10 gier (wyżej = lepiej).</div>");
+                sb.Append(Wykres(pokaz, podpisy.Skip(Math.Max(0, n - 60)).ToList(), "#5fbf6f", true, "0.0"));
+            }
+
             // Tempo poziomow
             sb.Append("<h2>Tempo podnoszenia poziomu</h2>");
             sb.Append("<div class='uwaga'>Średnia tura, w której doszedłeś do danego poziomu. Plan Trenera: poziom 3 w turze 5, 4 w turze 7, 5 w turze 9, 6 w turze 11.</div>");
@@ -159,6 +189,49 @@ td{padding:6px 8px;border-bottom:1px solid #24242f}
             return sb.ToString();
         }
 
+        private static string Zmiana(int d)
+        {
+            string kolor = d > 0 ? "#5fbf6f" : d < 0 ? "#d9645a" : "#aab";
+            return "<b style='color:" + kolor + "'>" + (d > 0 ? "+" : "") + d + "</b>";
+        }
+
+        // Prosty wykres liniowy SVG; odwroc = mniejsze wartosci wyzej (miejsca)
+        private static string Wykres(List<double> w, List<string> podpisy, string kolor, bool odwroc, string format)
+        {
+            const double W = 900, Hh = 200, L = 46, P = 10, G = 12, D = 22;
+            double min = w.Min(), max = w.Max();
+            if (max - min < 1e-9) { min -= 1; max += 1; }
+            double zapas = (max - min) * 0.08;
+            min -= zapas; max += zapas;
+            Func<int, double> X = i => L + (w.Count == 1 ? 0 : i * (W - L - P) / (w.Count - 1));
+            Func<double, double> Y = v =>
+            {
+                double u = (v - min) / (max - min);
+                if (odwroc) u = 1 - u;
+                return G + (1 - u) * (Hh - G - D);
+            };
+            var ci = CultureInfo.InvariantCulture;
+            var sb = new StringBuilder();
+            sb.Append("<svg viewBox='0 0 " + W + " " + Hh + "' style='width:100%;max-width:900px;margin-top:6px'>");
+            for (int k = 0; k <= 3; k++)
+            {
+                double v = min + (max - min) * k / 3.0;
+                double y = Y(v);
+                sb.Append("<line x1='" + L + "' x2='" + (W - P) + "' y1='" + y.ToString("0.0", ci) + "' y2='" + y.ToString("0.0", ci) +
+                          "' stroke='#2a2a38'/><text x='" + (L - 6) + "' y='" + (y + 4).ToString("0.0", ci) +
+                          "' fill='#8a8aa0' font-size='11' text-anchor='end'>" + v.ToString(format, PL) + "</text>");
+            }
+            var punkty = string.Join(" ", w.Select((v, i) => X(i).ToString("0.0", ci) + "," + Y(v).ToString("0.0", ci)).ToArray());
+            sb.Append("<polyline points='" + punkty + "' fill='none' stroke='" + kolor + "' stroke-width='2.2' stroke-linejoin='round'/>");
+            for (int i = 0; i < w.Count; i++)
+                sb.Append("<circle cx='" + X(i).ToString("0.0", ci) + "' cy='" + Y(w[i]).ToString("0.0", ci) + "' r='3.2' fill='" + kolor +
+                          "'><title>" + H(podpisy[i]) + ": " + w[i].ToString(format, PL) + "</title></circle>");
+            sb.Append("<text x='" + L + "' y='" + (Hh - 5) + "' fill='#8a8aa0' font-size='11'>" + H(podpisy.First()) + "</text>");
+            sb.Append("<text x='" + (W - P) + "' y='" + (Hh - 5) + "' fill='#8a8aa0' font-size='11' text-anchor='end'>" + H(podpisy.Last()) + "</text>");
+            sb.Append("</svg>");
+            return sb.ToString();
+        }
+
         private static void AppendTabela(StringBuilder sb, List<WpisHistorii> gry, Func<WpisHistorii, string> klucz, int ile)
         {
             var grupy = gry.GroupBy(klucz)
@@ -183,6 +256,79 @@ td{padding:6px 8px;border-bottom:1px solid #24242f}
                           "</td><td>" + Pasek(_maks - g.Srednie, _maks - 1, kolor) + "</td><td>" + Proc(g.Top4, g.N) + "</td><td>" + g.Wygrane + "</td></tr>");
             }
             sb.Append("</table>");
+        }
+    }
+
+    // Ranking z historii HDT (BgsLastGames.xml trzyma tylko ostatnie gry), zapamietywany w ranking.csv
+    public static class Ranking
+    {
+        private static string Plik { get { return Path.Combine(Pliki.Folder, "ranking.csv"); } }
+
+        private static string PlikHdt
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "HearthstoneDeckTracker", "BgsLastGames.xml"); }
+        }
+
+        // data rozpoczecia -> (tryb, ranking po grze)
+        public static List<KeyValuePair<DateTime, int>> Wczytaj(bool duo)
+        {
+            var wpisy = new Dictionary<string, string>(StringComparer.Ordinal);   // klucz -> "data;tryb;ranking"
+            try
+            {
+                if (File.Exists(Plik))
+                    foreach (var l in File.ReadAllLines(Plik, Encoding.UTF8))
+                    {
+                        var c = l.Split(';');
+                        if (c.Length >= 3) wpisy[c[0]] = l;
+                    }
+            }
+            catch (Exception ex) { Pliki.Loguj("Ranking: " + ex.Message); }
+
+            int przed = wpisy.Count;
+            try
+            {
+                if (File.Exists(PlikHdt))
+                {
+                    var xml = new XmlDocument();
+                    using (var fs = new FileStream(PlikHdt, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                        xml.Load(fs);
+                    foreach (XmlElement g in xml.GetElementsByTagName("Game"))
+                    {
+                        if (g.GetAttribute("FriendlyGame") == "true") continue;
+                        DateTime start;
+                        if (!DateTime.TryParse(g.GetAttribute("StartTime"), CultureInfo.InvariantCulture, DateTimeStyles.None, out start)) continue;
+                        int po, przedGra;
+                        int.TryParse(g.GetAttribute("RatingAfter"), out po);
+                        int.TryParse(g.GetAttribute("Rating"), out przedGra);
+                        int r = po > 0 ? po : przedGra;
+                        if (r <= 0) continue;
+                        string tryb = g.GetAttribute("Duos") == "true" ? "duo" : "solo";
+                        string klucz = start.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+                        wpisy[klucz] = klucz + ";" + tryb + ";" + r;
+                    }
+                }
+            }
+            catch (Exception ex) { Pliki.Loguj("Ranking (HDT): " + ex.Message); }
+
+            try
+            {
+                if (wpisy.Count != przed || (wpisy.Count > 0 && !File.Exists(Plik)))
+                    File.WriteAllLines(Plik, wpisy.Values.OrderBy(v => v, StringComparer.Ordinal).ToArray(), new UTF8Encoding(false));
+            }
+            catch (Exception ex) { Pliki.Loguj("Ranking (zapis): " + ex.Message); }
+
+            var wynik = new List<KeyValuePair<DateTime, int>>();
+            foreach (var v in wpisy.Values)
+            {
+                var c = v.Split(';');
+                DateTime d;
+                int r;
+                if (c.Length >= 3 && c[1] == (duo ? "duo" : "solo")
+                    && DateTime.TryParseExact(c[0], "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out d)
+                    && int.TryParse(c[2], out r))
+                    wynik.Add(new KeyValuePair<DateTime, int>(d, r));
+            }
+            return wynik.OrderBy(k => k.Key).ToList();
         }
     }
 }

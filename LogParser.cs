@@ -21,6 +21,9 @@ namespace TrenerUstawki
     {
         public bool WUstawce;
         public bool Duo;
+        public int TurnLog;           // TURN gry z logu (log wyprzedza ekran)
+        public int TurnNaEkranie;     // TURN, ktora Hearthstone faktycznie pokazuje (PowerTaskList); 0 = nie wiemy
+        public List<string> MojaReka = new List<string>();   // CardID kart w rece
         public SortedDictionary<int, int> WynikiRund = new SortedDictionary<int, int>();   // runda -> wygrana 1/0
         public List<int> NieuzytaMoc = new List<int>();
         public bool MocDoUzycia;     // w karczmie: aktywna moc bohatera czeka na uzycie
@@ -87,6 +90,7 @@ namespace TrenerUstawki
         private string _lokalny;
         private bool _ustawka;
         private bool _duo;
+        private int _turnNaEkranie;
         private Dictionary<string, MigawkaWalki> _planszaRywala = new Dictionary<string, MigawkaWalki>();   // rywal (CardID bohatera) -> ostatnia walka z nim
         private bool _jestGra;
         private int _biezaca;
@@ -137,6 +141,7 @@ namespace TrenerUstawki
             _wygranaOstatnia = -1;
             _planszaRywala = new Dictionary<string, MigawkaWalki>();
             _duo = false;
+            _turnNaEkranie = 0;
             _zgloszonaRunda = -1;
             _kartyKarczmy = new HashSet<string>();
             _zbieramOpcje = false;
@@ -144,6 +149,20 @@ namespace TrenerUstawki
 
         public void Linia(string linia)
         {
+            // PowerTaskList = to, co Hearthstone wlasnie pokazuje na ekranie (po animacjach)
+            if (linia.IndexOf("PowerTaskList.DebugPrintPower()", StringComparison.Ordinal) >= 0)
+            {
+                const string znak = "Entity=GameEntity tag=TURN value=";
+                int k = linia.IndexOf(znak, StringComparison.Ordinal);
+                if (k >= 0)
+                {
+                    int v;
+                    var reszta = linia.Substring(k + znak.Length).Trim();
+                    if (int.TryParse(reszta, out v))
+                        _turnNaEkranie = v;
+                }
+                return;
+            }
             int g = linia.IndexOf("GameState.", StringComparison.Ordinal);
             if (g < 0)
                 return;
@@ -801,6 +820,8 @@ namespace TrenerUstawki
             int turn = Liczba(gra, "TURN");
             s.Tura = (turn + 1) / 2;
             s.Walka = turn > 0 && turn % 2 == 0;
+            s.TurnLog = turn;
+            s.TurnNaEkranie = _turnNaEkranie;
 
             int pid = LokalnyPlayerId();
 
@@ -944,6 +965,8 @@ namespace TrenerUstawki
                         s.KartyWPuli.Add(bazowa);
                     if (naPlanszy || wRece)
                         s.MojeKarty.Add(bazowa);
+                    if (wRece)
+                        s.MojaReka.Add(bazowa);
                     if (bazowa == karta && !karta.StartsWith("TB_BaconUps", StringComparison.Ordinal))
                     {
                         string nz;
