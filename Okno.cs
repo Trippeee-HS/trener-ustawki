@@ -17,7 +17,7 @@ using System.Windows.Threading;
 
 namespace TrenerUstawki
 {
-    public class OknoTrenera : Window
+    public partial class OknoTrenera : Window
     {
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
@@ -34,7 +34,6 @@ namespace TrenerUstawki
         private readonly DispatcherTimer _timer;
         private readonly StackPanel _tresc;
         private readonly ScaleTransform _skala = new ScaleTransform(1, 1);
-        private readonly MenuItem _menuAutostart;
         private Notatki _notatki = new Notatki();
         private DateTime _notatkiMtime = DateTime.MinValue;
         private StanGry _stan = new StanGry();
@@ -124,23 +123,8 @@ namespace TrenerUstawki
                 catch (Exception) { }
             };
 
-            var menu = new ContextMenu();
-            menu.Items.Add(Pozycja(J.T("Otwórz notatki", "Open notes"), OtworzNotatki));
-            menu.Items.Add(Pozycja(J.T("Statystyki moich gier", "My game statistics"), PokazStatystyki));
-            menu.Items.Add(new Separator());
-            menu.Items.Add(Pozycja(J.T("Większy", "Larger"), delegate { ZmienSkale(0.1); }));
-            menu.Items.Add(Pozycja("Mniejszy", delegate { ZmienSkale(-0.1); }));
-            _menuAutostart = new MenuItem { Header = J.T("Uruchamiaj z Windows", "Start with Windows"), IsCheckable = true };
-            _menuAutostart.Click += delegate
-            {
-                Autostart.Ustaw(_menuAutostart.IsChecked);
-                _menuAutostart.IsChecked = Autostart.Wlaczony;
-            };
-            menu.Items.Add(_menuAutostart);
-            menu.Items.Add(new Separator());
-            menu.Items.Add(Pozycja(J.T("Zamknij Trenera", "Close Trener"), delegate { Close(); }));
-            menu.Opened += delegate { _menuAutostart.IsChecked = Autostart.Wlaczony; };
-            ContextMenu = menu;
+            // Prawy klik na okienku Tempo = menu Trenera
+            MouseRightButtonUp += (s, e) => { e.Handled = true; PokazMenu(); };
 
             int poprzednia = Aktualizacje.PoprzedniaWersja;   // zapamietuje tez obecna wersje
             WczytajPozycje();
@@ -158,6 +142,15 @@ namespace TrenerUstawki
             Odswiez();
 
             UtworzIkone();
+            NasluchujSygnalu();
+            Styl.OtworzMenu = PokazMenu;
+            // Reczne uruchomienie (skrot na pulpicie): po animacji powitalnej pokaz menu
+            if (!autostart && !zaktualizowano)
+            {
+                var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5.3) };
+                t.Tick += delegate { t.Stop(); PokazMenu(); };
+                t.Start();
+            }
             Aktualizacje.Postep = (tekst, ulamek) => Dispatcher.BeginInvoke(new Action(() => PokazPostep(tekst, ulamek)));
             Aktualizacje.PoRecznymSprawdzeniu = tekst => Dispatcher.BeginInvoke(new Action(() =>
             {
@@ -378,7 +371,7 @@ namespace TrenerUstawki
                 foreach (var z in zmiany.Take(6))
                     info.Add(L("+ " + z, Zielony, false));
                 if (zmiany.Length > 6)
-                    info.Add(L(J.T("…i więcej: ikona przy zegarze → „Co nowego”.", "…and more: tray icon → “What's new”."), Szary, false));
+                    info.Add(L(J.T("…i więcej: menu Trenera (⚙) → „Co nowego”.", "…and more: Trener menu (⚙) → “What's new”."), Szary, false));
                 info.Add(L("", Bialy, false));
                 linie.InsertRange(0, info);
             }
@@ -386,7 +379,7 @@ namespace TrenerUstawki
             if (Aktualizacje.DostepnaWersja > Aktualizacje.Wersja)
             {
                 linie.Insert(0, L("", Bialy, false));
-                linie.Insert(0, L(J.T("Nowa wersja Trenera (", "New Trener version (") + Aktualizacje.DostepnaWersja + J.T(") zainstaluje się sama po tej grze. Albo teraz: ikona przy zegarze → „Zaktualizuj teraz”.", ") will install itself after this game. Or now: tray icon → “Update now”."), Pomaranczowy, false));
+                linie.Insert(0, L(J.T("Nowa wersja Trenera (", "New Trener version (") + Aktualizacje.DostepnaWersja + J.T(") zainstaluje się sama po tej grze. Albo teraz: menu Trenera (⚙) → „Aktualizacje”.", ") will install itself after this game. Or now: Trener menu (⚙) → “Updates”."), Pomaranczowy, false));
             }
 
             string klucz = string.Join("\n", linie.Select(x => x.Item1).ToArray()) + _skala.ScaleX;
@@ -417,7 +410,7 @@ namespace TrenerUstawki
                 {
                     // "TRENER USTAWKI  -  tura 7  (walka)" -> tytul i dopisek
                     int k = t.IndexOf("  -  ", StringComparison.Ordinal);
-                    _tresc.Children.Add(Styl.Tytul(k > 0 ? "Tempo" : t, k > 0 ? t.Substring(k + 5).Trim() : null, Styl.Klodka()));
+                    _tresc.Children.Add(Styl.Tytul(k > 0 ? "Tempo" : t, k > 0 ? t.Substring(k + 5).Trim() : null, Styl.Ikony(Styl.Klodka())));
                 }
                 else if (ReferenceEquals(l.Item2, Zloty) && l.Item3 && t == t.ToUpperInvariant())
                     _tresc.Children.Add(Styl.Sekcja(t));
@@ -1471,108 +1464,30 @@ namespace TrenerUstawki
             {
                 var menu = new System.Windows.Forms.ContextMenuStrip();
 
-                var pokaz = new System.Windows.Forms.ToolStripMenuItem(J.T("Pokaż okienko Trenera", "Show Trener window"));
-                pokaz.Font = new System.Drawing.Font(pokaz.Font, System.Drawing.FontStyle.Bold);
+                var otworz = new System.Windows.Forms.ToolStripMenuItem(J.T("Otwórz menu Trenera", "Open Trener menu"));
+                otworz.Font = new System.Drawing.Font(otworz.Font, System.Drawing.FontStyle.Bold);
+                otworz.Click += delegate { Dispatcher.BeginInvoke(new Action(PokazMenu)); };
+                menu.Items.Add(otworz);
+                var pokaz = new System.Windows.Forms.ToolStripMenuItem(J.T("Pokaż okienka Trenera", "Show Trener windows"));
                 pokaz.Click += delegate { PokazNaChwile(); };
                 menu.Items.Add(pokaz);
-
-                _ikonaZawsze = new System.Windows.Forms.ToolStripMenuItem(J.T("Zawsze widoczne (też poza grą)", "Always visible (also outside games)"));
-                _ikonaZawsze.Click += delegate
-                {
-                    _zawszeZMenu = !_zawszeZMenu;
-                    _ikonaZawsze.Checked = _zawszeZMenu;
-                    Odswiez();
-                };
-                menu.Items.Add(_ikonaZawsze);
-
                 menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-                var notatki = new System.Windows.Forms.ToolStripMenuItem(J.T("Otwórz notatki", "Open notes"));
-                notatki.Click += delegate { OtworzNotatki(); };
-                menu.Items.Add(notatki);
-                var stat = new System.Windows.Forms.ToolStripMenuItem(J.T("Statystyki moich gier", "My game statistics"));
-                stat.Click += delegate { PokazStatystyki(); };
-                menu.Items.Add(stat);
-                var poradnik = new System.Windows.Forms.ToolStripMenuItem(J.T("Poradnik buildów", "Build guide"));
-                poradnik.Click += delegate { PokazPoradnik(); };
-                menu.Items.Add(poradnik);
-                var zmiany = new System.Windows.Forms.ToolStripMenuItem(J.T("Co nowego (wersja ", "What's new (version ") + Aktualizacje.Wersja + ")");
-                zmiany.Click += delegate { PokazZmiany(); };
-                menu.Items.Add(zmiany);
-
-                _ikonaAutostart = new System.Windows.Forms.ToolStripMenuItem(J.T("Uruchamiaj z Windows", "Start with Windows"));
-                _ikonaAutostart.Click += delegate
-                {
-                    Autostart.Ustaw(!Autostart.Wlaczony);
-                    _ikonaAutostart.Checked = Autostart.Wlaczony;
-                };
-                menu.Items.Add(_ikonaAutostart);
-
-                var strz = new System.Windows.Forms.ToolStripMenuItem(J.T("Ustaw strzałkę ulepszenia", "Calibrate the upgrade arrow"));
-                strz.Click += delegate { _strzalka.ZacznijKalibracje(); };
-                menu.Items.Add(strz);
-                _ikonaBlokada = new System.Windows.Forms.ToolStripMenuItem(J.T("Zablokuj okienka (nie da się ich przesunąć)", "Lock windows (cannot be moved)")) { Checked = Uklad.Zablokowane };
-                _ikonaBlokada.Click += delegate { Dispatcher.BeginInvoke(new Action(() => Uklad.UstawBlokade(!Uklad.Zablokowane))); };
-                menu.Items.Add(_ikonaBlokada);
-                var licencja = new System.Windows.Forms.ToolStripMenuItem(J.T("Pełna wersja / wpisz kod…", "Full version / enter code…"));
-                licencja.Click += delegate { Dispatcher.BeginInvoke(new Action(Licencja.PokazOkno)); };
-                menu.Items.Add(licencja);
-                if (Opinie.Wlaczone)
-                {
-                    var opinia = new System.Windows.Forms.ToolStripMenuItem(J.T("Wyślij opinię…", "Send feedback…"));
-                    opinia.Click += delegate { Dispatcher.BeginInvoke(new Action(Opinie.PokazOkno)); };
-                    menu.Items.Add(opinia);
-                }
-                var jezyk = new System.Windows.Forms.ToolStripMenuItem(J.EN ? "Język: polski" : "Language: English");
-                jezyk.Click += delegate
-                {
-                    J.Ustaw(!J.EN);
-                    jezyk.Text = J.EN ? "Język: polski" : "Language: English";
-                    MessageBox.Show(J.T("Język zmieniony. Uruchom Trenera ponownie, żeby zmienić wszystkie napisy (menu ikony też).",
-                                        "Language changed. Restart Trener to switch all texts (including this menu)."), "Trener Ustawki");
-                    _ostatniWidok = null;
-                };
-                menu.Items.Add(jezyk);
-                var uklad = new System.Windows.Forms.ToolStripMenuItem(J.T("Przywróć domyślny układ okienek", "Restore default window layout"));
-                uklad.Click += delegate { Dispatcher.BeginInvoke(new Action(Uklad.Przywroc)); };
-                menu.Items.Add(uklad);
-
-                _ikonaAktualizacja = new System.Windows.Forms.ToolStripMenuItem(J.T("Sprawdź aktualizacje (wersja ", "Check for updates (version ") + Aktualizacje.Wersja + ")");
-                _ikonaAktualizacja.Enabled = Aktualizacje.Wlaczone;
-                _ikonaAktualizacja.Click += delegate
-                {
-                    Aktualizacje.Sprawdz(true);
-                    _ikonaAktualizacja.Text = Aktualizacje.DostepnaWersja > Aktualizacje.Wersja
-                        ? J.T("Instaluję wersję ", "Installing version ") + Aktualizacje.DostepnaWersja + "..." : "Sprawdzam...";
-                };
-                menu.Items.Add(_ikonaAktualizacja);
-
-                menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-                var instalator = new System.Windows.Forms.ToolStripMenuItem(J.T("Zapisz instalator na pulpicie (dla znajomych)", "Save installer to desktop (for friends)"));
-                instalator.Click += delegate { Dispatcher.BeginInvoke(new Action(Instalator.ZapiszInstalatorNaPulpicie)); };
-                menu.Items.Add(instalator);
-                var odinstaluj = new System.Windows.Forms.ToolStripMenuItem(J.T("Odinstaluj Trenera…", "Uninstall Trener…"));
-                odinstaluj.Click += delegate { Dispatcher.BeginInvoke(new Action(() => { if (Instalator.Odinstaluj()) Close(); })); };
-                menu.Items.Add(odinstaluj);
-
                 var zamknij = new System.Windows.Forms.ToolStripMenuItem(J.T("Zamknij Trenera", "Close Trener"));
                 zamknij.Click += delegate { Close(); };
                 menu.Items.Add(zamknij);
 
-                menu.Opening += delegate
-                {
-                    _ikonaAutostart.Checked = Autostart.Wlaczony;
-                    _ikonaZawsze.Checked = _zawszeZMenu;
-                    _ikonaBlokada.Checked = Uklad.Zablokowane;
-                };
-
                 _ikona = new System.Windows.Forms.NotifyIcon
                 {
                     Icon = IkonaProgramu(),
-                    Text = J.T("Trener Ustawki (prawy klik: menu)", "Trener Ustawki (right-click: menu)"),
+                    Text = J.T("Trener Ustawki (kliknij: menu)", "Trener Ustawki (click: menu)"),
                     ContextMenuStrip = menu,
                     Visible = true
                 };
-                _ikona.DoubleClick += delegate { PokazNaChwile(); };
+                _ikona.MouseClick += (s, e) =>
+                {
+                    if (e.Button == System.Windows.Forms.MouseButtons.Left)
+                        Dispatcher.BeginInvoke(new Action(PokazMenu));
+                };
                 // Klikniecie w powiadomienie o nowej wersji = aktualizuj teraz
                 _ikona.BalloonTipClicked += delegate
                 {
@@ -1594,7 +1509,7 @@ namespace TrenerUstawki
                 }
                 else if (!_autostart)
                     _ikona.ShowBalloonTip(4000, J.T("Trener Ustawki działa", "Trener Ustawki is running"),
-                        J.T("Ikona Trenera jest tutaj, przy zegarze. Prawy klik: menu i zamykanie.", "Trener's icon is here, next to the clock. Right-click: menu and exit."),
+                        J.T("Kliknij ikonę Trenera przy zegarze, żeby otworzyć menu.", "Click Trener's icon next to the clock to open the menu."),
                         System.Windows.Forms.ToolTipIcon.Info);
             }
             catch (Exception ex)

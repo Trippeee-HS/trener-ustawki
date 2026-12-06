@@ -90,12 +90,12 @@ namespace TrenerUstawki
 
                 MessageBox.Show(J.T(
                     "Gotowe! Trener Ustawki jest zainstalowany.\n\n" +
-                    "• Skrót „Trener Ustawki” jest na pulpicie, a ikona Trenera przy zegarze\n" +
+                    "• Skrót „Trener Ustawki” jest na pulpicie – otwiera menu Trenera (ustawienia, statystyki, pełna wersja)\n" +
                     "• Okienka pojawią się, gdy włączysz grę w Ustawce\n" +
                     (logi ? "• Jeśli Hearthstone jest teraz włączony, uruchom go ponownie (żeby zaczął zapisywać log)\n" : "") +
                     "\nTen plik instalatora możesz już usunąć.",
                     "Done! Trener Ustawki is installed.\n\n" +
-                    "• The “Trener Ustawki” shortcut is on your desktop and its icon is next to the clock\n" +
+                    "• The “Trener Ustawki” shortcut is on your desktop – it opens the Trener menu (settings, stats, full version)\n" +
                     "• Its windows appear when you start a Battlegrounds game\n" +
                     (logi ? "• If Hearthstone is running now, restart it (so it starts writing the log)\n" : "") +
                     "\nYou can delete this installer file now."),

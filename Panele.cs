@@ -64,7 +64,7 @@ namespace TrenerUstawki
             var klodka = Styl.Klodka();
             var pasek = new Border
             {
-                Child = Styl.Tytul(tytul, null, klodka),
+                Child = Styl.Tytul(tytul, null, Styl.Ikony(klodka)),
                 Background = Brushes.Transparent
             };
             Action blokada = () =>

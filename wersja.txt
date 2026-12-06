@@ -1,4 +1,4 @@
-34
+35
 Walki.cs
 Znaczniki.cs
 Symulator.cs
@@ -16,6 +16,7 @@ Styl.cs
 Powitanie.cs
 Opinie.cs
 Licencja.cs
+Menu.cs
 Instalator.cs
 Podglad.cs
 Oceny.cs

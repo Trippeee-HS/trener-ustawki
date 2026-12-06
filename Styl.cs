@@ -80,6 +80,27 @@ namespace TrenerUstawki
             return calosc;
         }
 
+        // Otwiera menu Trenera (ustawiane przez glowne okno)
+        public static Action OtworzMenu;
+
+        // Zebatka + klodka do prawej strony tytulu okienka
+        public static FrameworkElement Ikony(TextBlock klodka)
+        {
+            var z = new TextBlock
+            {
+                Text = "\uE713", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 11, Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center, Cursor = System.Windows.Input.Cursors.Hand, Foreground = Szary,
+                ToolTip = J.T("Menu Trenera", "Trener menu")
+            };
+            z.MouseEnter += delegate { z.Foreground = Zloty; };
+            z.MouseLeave += delegate { z.Foreground = Szary; };
+            z.MouseLeftButtonDown += (s, e) => { e.Handled = true; if (OtworzMenu != null) OtworzMenu(); };
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            sp.Children.Add(z);
+            sp.Children.Add(klodka);
+            return sp;
+        }
+
         // Klodka w tytule: klik blokuje / odblokowuje przesuwanie wszystkich okienek
         public static TextBlock Klodka()
         {

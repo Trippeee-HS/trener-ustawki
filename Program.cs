@@ -34,9 +34,23 @@ namespace TrenerUstawki
             {
                 if (!nowy)
                 {
-                    // Przy autostarcie nie pokazuj komunikatu
+                    // Trener juz dziala: popros go o pokazanie menu (przy autostarcie nic nie rob)
                     if (!args.Contains("/autostart"))
-                        MessageBox.Show(J.T("Trener Ustawki już działa.\nPokaże się, gdy Hearthstone będzie na wierzchu.\nIkona Trenera jest przy zegarze.", "Trener Ustawki is already running.\nIt shows up when Hearthstone is in front.\nIts icon is next to the clock."), "Trener Ustawki");
+                    {
+                        bool wyslano = false;
+                        try
+                        {
+                            EventWaitHandle sygnal;
+                            if (EventWaitHandle.TryOpenExisting(OknoTrenera.NazwaSygnalu, out sygnal))
+                            {
+                                sygnal.Set();
+                                wyslano = true;
+                            }
+                        }
+                        catch (Exception) { }
+                        if (!wyslano)
+                            MessageBox.Show(J.T("Trener Ustawki już działa.\nKliknij ikonę Trenera przy zegarze, żeby otworzyć menu.", "Trener Ustawki is already running.\nClick Trener's icon next to the clock to open the menu."), "Trener Ustawki");
+                    }
                     return;
                 }
                 var app = new Application();
