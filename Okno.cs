@@ -170,6 +170,7 @@ namespace TrenerUstawki
                 _strzalka.Close();
                 Karty.Zapisz();
                 Agonie.Zapisz();
+                Efekty.Zapisz();
                 _etykiety.Close();
                 _znaczniki.Close();
                 _panelBuildy.Close();

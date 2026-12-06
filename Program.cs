@@ -415,7 +415,8 @@ namespace TrenerUstawki
 
                 // Pierwsze uruchomienie z baza kart: przejrzyj tez stare logi (gry sie nie zdubluja)
                 bool bezKart = !File.Exists(Path.Combine(Pliki.Folder, "karty2.txt")) || !File.Exists(Walki.Plik)
-                               || !File.Exists(Path.Combine(Pliki.Folder, "agonie.txt"));
+                               || !File.Exists(Path.Combine(Pliki.Folder, "agonie.txt"))
+                               || !File.Exists(Path.Combine(Pliki.Folder, "efekty_wczytane.txt"));   // raz: nauka efektow walki ze starych logow
                 var pliki = new List<string>();
                 var tryby = new Dictionary<string, string>();
                 foreach (var f in Directory.GetDirectories(folderLogow, "Hearthstone_*"))
@@ -467,6 +468,9 @@ namespace TrenerUstawki
                 }
                 UzupelnijTryby(tryby);
                 Agonie.Zapisz();
+                Efekty.Zapisz();
+                try { File.WriteAllText(Path.Combine(Pliki.Folder, "efekty_wczytane.txt"), DateTime.Now.ToString("s")); }
+                catch (Exception) { }
             }
             catch (Exception ex)
             {
