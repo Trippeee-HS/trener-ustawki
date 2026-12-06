@@ -101,6 +101,17 @@
   footer{border-top:1px solid rgba(201,162,39,.15);padding:28px 0 40px;color:var(--szary);font-size:13px}
   footer .w{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   footer p{max-width:620px}
+  .galeria{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+  .galeria figure{margin:0;background:var(--karta,#141726);border:1px solid var(--ramka);border-radius:14px;overflow:hidden}
+  .galeria img{display:block;width:100%;height:auto;cursor:zoom-in}
+  .galeria figcaption{padding:12px 14px 14px;color:var(--szary);font-size:14px;line-height:1.5}
+  .galeria figcaption b{color:#fff;display:block;font-size:15px;margin-bottom:2px}
+  .galeria .para{display:flex;gap:10px;padding:10px;background:#0b0d16;justify-content:center}
+  .galeria .para img{width:auto;height:380px;max-width:48%;object-fit:contain;border-radius:8px}
+  .powieksz{cursor:zoom-in}
+  #lupa{position:fixed;inset:0;background:rgba(5,6,12,.92);display:none;align-items:center;justify-content:center;z-index:50;padding:20px;cursor:zoom-out}
+  #lupa img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.7)}
+  @media (max-width:900px){.galeria{grid-template-columns:minmax(0,1fr)}.galeria .para img{height:300px}}
   @media (max-width:900px){
     .hero,.podwojny,.cennik{grid-template-columns:minmax(0,1fr)}.hero{padding-top:44px}
     .siatka,.kroki,.plany{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -116,6 +127,7 @@
     <a class="logo" href="#"><img src="ikona.png" alt=""><span>Trener Ustawki</span></a>
     <div class="linki">
       <a href="#funkcje"><span class="pl">Funkcje</span><span class="en">Features</span></a>
+      <a href="#galeria"><span class="pl">Galeria</span><span class="en">Gallery</span></a>
       <a href="#cena"><span class="pl">Cena</span><span class="en">Pricing</span></a>
       <a href="#plany"><span class="pl">Plany</span><span class="en">Roadmap</span></a>
       <a href="#faq">FAQ</a>
@@ -141,7 +153,7 @@
     <p class="drobne"><span class="pl">2 Ustawki za darmo · bez abonamentu · Windows 10 / 11 · aktualizuje się sam</span><span class="en">2 free games · no subscription · Windows 10 / 11 · updates itself</span></p>
   </div>
   <div class="ekran">
-    <img src="zrzut-karczma.jpg" width="1600" height="900" alt="Trener Ustawki w trakcie gry / Trener Ustawki during a game">
+    <img src="zrzut-karczma.jpg" class="powieksz" width="1600" height="900" alt="Trener Ustawki w trakcie gry / Trener Ustawki during a game">
     <div class="podpis"><span class="pl">Okienka trzymają się krawędzi i nie zasłaniają gry</span><span class="en">The windows stay at the edges and never cover the game</span></div>
   </div>
 </header>
@@ -149,7 +161,7 @@
 <div class="w">
   <div class="liczby">
     <div class="kafel"><b>2</b><span class="pl">darmowe Ustawki na start</span><span class="en">free games to start</span></div>
-    <div class="kafel"><b>290 KB</b><span class="pl">cały program</span><span class="en">the whole app</span></div>
+    <div class="kafel"><b>400 KB</b><span class="pl">cały program</span><span class="en">the whole app</span></div>
     <div class="kafel"><b>solo + duo</b><span class="pl">osobne statystyki</span><span class="en">separate stats</span></div>
     <div class="kafel"><b>PL · EN</b><span class="pl">polski i angielski</span><span class="en">Polish and English</span></div>
   </div>
@@ -168,22 +180,42 @@
 
 <section>
   <div class="w podwojny">
-    <div class="ekran"><img src="zrzut-walka.jpg" width="1600" height="900" alt="Okienko walki / Combat window"></div>
+    <div class="ekran"><img src="zrzut-walka.jpg" width="1090" height="1076" alt="Okienko walki z szansami / Combat window with odds" class="powieksz"></div>
     <div>
       <h2 class="pl" style="font-size:30px;margin-bottom:14px">Bez spoilerów i bez zasłaniania gry</h2>
       <h2 class="en" style="font-size:30px;margin-bottom:14px">No spoilers, nothing covering the game</h2>
       <ul class="lista pl">
         <li>Wynik walki pokazuje się dopiero po animacji. Trener nie zdradzi, że przegrałeś, zanim to zobaczysz.</li>
-        <li>Okienka są w wolnych miejscach ekranu i można je zablokować kłódką.</li>
+        <li>Okienka są w wolnych miejscach ekranu i można je zablokować kłódką. Zębatka ⚙ otwiera menu Trenera.</li>
         <li>Na czas walki chowa się wszystko, co zbędne.</li>
         <li>Nowe wersje instalują się same między grami.</li>
       </ul>
       <ul class="lista en">
         <li>Fight results appear only after the animation – Trener won't tell you that you lost before you see it.</li>
-        <li>Windows sit in free screen space and can be locked in place.</li>
+        <li>Windows sit in free screen space and can be locked in place. The ⚙ gear opens the Trener menu.</li>
         <li>Everything unnecessary hides during combat.</li>
         <li>New versions install themselves between games.</li>
       </ul>
+    </div>
+  </div>
+</section>
+
+<section id="galeria">
+  <div class="w">
+    <div class="tytul">
+      <h2 class="pl">Zobacz, jak to wygląda w grze</h2><h2 class="en">See it in a real game</h2>
+      <p class="pl">Prawdziwe zrzuty z Ustawki. Kliknij, żeby powiększyć.</p>
+      <p class="en">Real Battlegrounds screenshots. Click to enlarge.</p>
+    </div>
+    <div class="galeria">
+      <figure><img src="zrzut-bohater.jpg" width="1600" height="900" loading="lazy" alt="Wybór bohatera / Hero choice">
+        <figcaption><b class="pl">Wybór bohatera</b><b class="en">Hero choice</b><span class="pl">Nad każdym portretem średnie miejsce i najlepsze plemiona dla tego lobby.</span><span class="en">Average place and best tribes for this lobby above every portrait.</span></figcaption></figure>
+      <figure><img src="zrzut-start.jpg" width="1600" height="900" loading="lazy" alt="Pierwsze tury / Early turns">
+        <figcaption><b class="pl">Pierwsze tury</b><b class="en">Early turns</b><span class="pl">Złota strzałka mówi, kiedy ulepszyć karczmę, a gwiazdka wskazuje najlepszy zakup. Po prawej buildy pasujące do lobby.</span><span class="en">The gold arrow tells you when to level up and the star marks the best buy. Builds that fit the lobby on the right.</span></figcaption></figure>
+      <figure><img src="zrzut-build.jpg" width="1600" height="900" loading="lazy" alt="Zbieranie buildu / Building your comp">
+        <figcaption><b class="pl">Zbieranie buildu</b><b class="en">Building your comp</b><span class="pl">Znaczki „do buildu” nad kartami w karczmie, lista kluczowych kart i podpowiedź, ile brakuje do potrojenia.</span><span class="en">“For build” tags over tavern cards, the list of key cards and how many copies you need for a triple.</span></figcaption></figure>
+      <figure><div class="para"><img src="zrzut-rywal.jpg" width="501" height="893" loading="lazy" alt="Plansza rywala / Rival board"><img src="zrzut-menu.jpg" width="528" height="872" loading="lazy" alt="Menu Trenera / Trener menu"></div>
+        <figcaption><b class="pl">Plansze rywali i menu</b><b class="en">Rival boards and the menu</b><span class="pl">Najedź na gracza na tablicy, żeby zobaczyć jego ostatnią planszę. Wszystkie ustawienia masz w jednym, prostym menu.</span><span class="en">Hover a player on the leaderboard to see their last board. All settings live in one simple menu.</span></figcaption></figure>
     </div>
   </div>
 </section>
@@ -202,7 +234,7 @@
         <ul class="pl"><li>2 pełne Ustawki ze wszystkimi funkcjami</li><li>Bez rejestracji i bez karty</li><li>Instalacja jednym plikiem</li></ul>
         <ul class="en"><li>2 full games with every feature</li><li>No sign-up, no card</li><li>One-file install</li></ul>
         <a class="btn btn-ciemny" href="TrenerUstawki-instalator.exe" download>⬇ <span class="pl">Pobierz instalator</span><span class="en">Download installer</span></a>
-        <p class="drobne"><span class="pl">Windows 10 / 11 · 290 KB</span><span class="en">Windows 10 / 11 · 290 KB</span></p>
+        <p class="drobne"><span class="pl">Windows 10 / 11 · 0,4 MB</span><span class="en">Windows 10 / 11 · 0.4 MB</span></p>
       </div>
       <div class="plan glowny" id="kup">
         <h3 class="pl">Pełna wersja</h3><h3 class="en">Full version</h3>
@@ -335,6 +367,15 @@
   try { start = localStorage.getItem('jezyk') || ((navigator.language || 'pl').toLowerCase().startsWith('pl') ? 'pl' : 'en'); } catch (e) {}
   ustaw(start);
   document.querySelectorAll('.jezyk button').forEach(b => b.addEventListener('click', () => ustaw(b.dataset.lang)));
+}
+</script>
+<div id="lupa"><img alt=""></div>
+<script>
+{
+  const lupa = document.getElementById('lupa'), duzy = lupa.querySelector('img');
+  document.querySelectorAll('.galeria img, img.powieksz').forEach(im => im.addEventListener('click', () => { duzy.src = im.src; duzy.alt = im.alt; lupa.style.display = 'flex'; }));
+  lupa.addEventListener('click', () => { lupa.style.display = 'none'; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') lupa.style.display = 'none'; });
 }
 </script>
 </body>
