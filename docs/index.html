@@ -209,11 +209,11 @@
         <div class="cena"><span class="pl">20 zł</span><span class="en">$4.99</span> <small class="pl">jednorazowo</small><small class="en">one-time</small></div>
         <ul class="pl"><li>Wszystkie funkcje bez limitu gier</li><li>Wszystkie przyszłe aktualizacje</li><li>Solo i duo, polski i angielski</li></ul>
         <ul class="en"><li>Every feature, unlimited games</li><li>All future updates</li><li>Solo and duos, Polish and English</li></ul>
-        <a class="btn btn-zloty" id="kupLink" href="#kup"><span class="pl">Kup przez Revolut</span><span class="en">Buy with Revolut</span></a>
+        <a class="btn btn-zloty" id="kupLink" href="https://buy.stripe.com/5kQ14gc9c9DTdqpfHS1sQ00" target="_blank" rel="noopener"><span class="pl">Kup – BLIK, karta, PayPal</span><span class="en">Buy – card, PayPal, BLIK</span></a>
         <div class="zakup">
           <b class="pl">Jak to działa:</b><b class="en">How it works:</b>
-          <ol class="pl"><li>Zapłać przez Revolut i w tytule wpisz swój e-mail.</li><li>Kod licencyjny przyjdzie na ten e-mail (zwykle w ciągu kilku godzin).</li><li>W Trenerze: ikona przy zegarze → „Pełna wersja / wpisz kod”.</li></ol>
-          <ol class="en"><li>Pay with Revolut and put your e-mail in the payment note.</li><li>Your license code arrives at that e-mail (usually within a few hours).</li><li>In Trener: tray icon → “Full version / enter code”.</li></ol>
+          <ol class="pl"><li>Zapłać BLIK-iem, kartą, PayPalem lub Revolutem i podaj swój e-mail.</li><li>Kod licencyjny przyjdzie na ten e-mail (zwykle w ciągu kilku godzin).</li><li>W Trenerze: ikona przy zegarze → „Pełna wersja / wpisz kod”.</li></ol>
+          <ol class="en"><li>Pay by card, PayPal, Revolut Pay or BLIK and enter your e-mail.</li><li>Your license code arrives at that e-mail (usually within a few hours).</li><li>In Trener: tray icon → “Full version / enter code”.</li></ol>
         </div>
       </div>
     </div>
@@ -262,8 +262,8 @@
 
 <script>
 {
-  // Link do platnosci Revolut (uzupelnic po zalozeniu linku w Revolut Business)
-  const LINK_REVOLUT = "";
+  // Link do platnosci (Stripe Payment Link)
+  const LINK_PLATNOSCI = "https://buy.stripe.com/5kQ14gc9c9DTdqpfHS1sQ00";
   const ik = {
     poziom:'<path d="M12 4l7 8h-4v8H9v-8H5z"/>', walka:'<path d="M4 20l7-7M14 4l6 6-9 9-3-3zM4 14l6 6"/>',
     build:'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>', korona:'<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',
@@ -324,7 +324,7 @@
 
   // Link do kupna
   const kup = document.getElementById('kupLink');
-  if (LINK_REVOLUT) { kup.href = LINK_REVOLUT; kup.target = '_blank'; kup.rel = 'noopener'; }
+  if (LINK_PLATNOSCI) { kup.href = LINK_PLATNOSCI; kup.target = '_blank'; kup.rel = 'noopener'; }
 
   // Jezyk: zapamietany wybor, potem jezyk przegladarki
   const ustaw = l => { document.documentElement.lang = l; try { localStorage.setItem('jezyk', l); } catch (e) {} };
