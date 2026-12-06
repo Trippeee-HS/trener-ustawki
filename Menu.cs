@@ -72,53 +72,53 @@ namespace TrenerUstawki
             sp.Children.Add(PasekLicencji());
 
             // Twoje gry
-            sp.Children.Add(Naglowek(J.T("Twoje gry", "Your games")));
-            sp.Children.Add(Kafelki(
-                Kafelek("", J.T("Statystyki", "Statistics"), J.T("historia, miejsca, MMR", "history, places, MMR"), PokazStatystyki),
-                Kafelek("", J.T("Poradnik buildów", "Build guide"), J.T("aktualne kompozycje", "current comps"), PokazPoradnik),
-                Kafelek("", J.T("Notatki", "Notes"), J.T("Twoje uwagi do gry", "your own notes"), OtworzNotatki),
-                Kafelek("", J.T("Co nowego", "What's new"), J.T("zmiany w wersjach", "version changes"), PokazZmiany)));
+            sp.Children.Add(NaglowekMenu(J.T("Twoje gry", "Your games")));
+            sp.Children.Add(SiatkaMenu(
+                KafelekMenu("", J.T("Statystyki", "Statistics"), J.T("historia, miejsca, MMR", "history, places, MMR"), PokazStatystyki),
+                KafelekMenu("", J.T("Poradnik buildów", "Build guide"), J.T("aktualne kompozycje", "current comps"), PokazPoradnik),
+                KafelekMenu("", J.T("Notatki", "Notes"), J.T("Twoje uwagi do gry", "your own notes"), OtworzNotatki),
+                KafelekMenu("", J.T("Co nowego", "What's new"), J.T("zmiany w wersjach", "version changes"), PokazZmiany)));
 
             // Okienka nad gra
-            sp.Children.Add(Naglowek(J.T("Okienka nad grą", "Overlay windows")));
-            sp.Children.Add(Przelacznik(J.T("Zawsze widoczne (też poza grą)", "Always visible (also outside games)"),
+            sp.Children.Add(NaglowekMenu(J.T("Okienka nad grą", "Overlay windows")));
+            sp.Children.Add(PrzelacznikMenu(J.T("Zawsze widoczne (też poza grą)", "Always visible (also outside games)"),
                 () => _zawszeZMenu, v => { _zawszeZMenu = v; if (_ikonaZawsze != null) _ikonaZawsze.Checked = v; Odswiez(); }));
-            sp.Children.Add(Przelacznik(J.T("Zablokuj okienka (nie da się ich przesunąć)", "Lock windows (cannot be moved)"),
+            sp.Children.Add(PrzelacznikMenu(J.T("Zablokuj okienka (nie da się ich przesunąć)", "Lock windows (cannot be moved)"),
                 () => Uklad.Zablokowane, v => Uklad.UstawBlokade(v)));
-            sp.Children.Add(Kafelki(
-                Kafelek("", J.T("Pokaż teraz", "Show now"), J.T("na 20 sekund", "for 20 seconds"), PokazNaChwile),
-                Kafelek("", J.T("Przywróć układ", "Reset layout"), J.T("domyślne miejsca", "default positions"), () => Uklad.Przywroc()),
-                Kafelek("", J.T("Strzałka ulepszenia", "Upgrade arrow"), J.T("ustaw jej miejsce", "set its position"), () => _strzalka.ZacznijKalibracje()),
-                Kafelek("", J.T("Rozmiar Tempa", "Tempo size"), J.T("lewy klik +, prawy −", "left click +, right −"), () => ZmienSkale(0.1), () => ZmienSkale(-0.1))));
+            sp.Children.Add(SiatkaMenu(
+                KafelekMenu("", J.T("Pokaż teraz", "Show now"), J.T("na 20 sekund", "for 20 seconds"), PokazNaChwile),
+                KafelekMenu("", J.T("Przywróć układ", "Reset layout"), J.T("domyślne miejsca", "default positions"), () => Uklad.Przywroc()),
+                KafelekMenu("", J.T("Strzałka ulepszenia", "Upgrade arrow"), J.T("ustaw jej miejsce", "set its position"), () => _strzalka.ZacznijKalibracje()),
+                KafelekMenu("", J.T("Rozmiar Tempa", "Tempo size"), J.T("lewy klik +, prawy −", "left click +, right −"), () => ZmienSkale(0.1), () => ZmienSkale(-0.1))));
 
             // Ustawienia
-            sp.Children.Add(Naglowek(J.T("Ustawienia", "Settings")));
-            sp.Children.Add(Przelacznik(J.T("Uruchamiaj razem z Windows", "Start with Windows"),
+            sp.Children.Add(NaglowekMenu(J.T("Ustawienia", "Settings")));
+            sp.Children.Add(PrzelacznikMenu(J.T("Uruchamiaj razem z Windows", "Start with Windows"),
                 () => Autostart.Wlaczony, v => Autostart.Ustaw(v)));
             sp.Children.Add(WyborJezyka());
 
             // Inne
-            sp.Children.Add(Naglowek(J.T("Inne", "Other")));
+            sp.Children.Add(NaglowekMenu(J.T("Inne", "Other")));
             var inne = new List<FrameworkElement>();
-            inne.Add(Kafelek("", J.T("Aktualizacje", "Updates"), J.T("sprawdź teraz", "check now"), () => Aktualizacje.Sprawdz(true)));
+            inne.Add(KafelekMenu("", J.T("Aktualizacje", "Updates"), J.T("sprawdź teraz", "check now"), () => Aktualizacje.Sprawdz(true)));
             if (Opinie.Wlaczone)
-                inne.Add(Kafelek("", J.T("Wyślij opinię", "Send feedback"), J.T("pomysły i błędy", "ideas and bugs"), Opinie.PokazOkno));
-            inne.Add(Kafelek("", J.T("Dla znajomych", "For friends"), J.T("instalator na pulpicie", "installer on desktop"), Instalator.ZapiszInstalatorNaPulpicie));
-            inne.Add(Kafelek("", "trenerustawki.pl", J.T("strona programu", "program website"), () =>
+                inne.Add(KafelekMenu("", J.T("Wyślij opinię", "Send feedback"), J.T("pomysły i błędy", "ideas and bugs"), Opinie.PokazOkno));
+            inne.Add(KafelekMenu("", J.T("Dla znajomych", "For friends"), J.T("instalator na pulpicie", "installer on desktop"), Instalator.ZapiszInstalatorNaPulpicie));
+            inne.Add(KafelekMenu("", "trenerustawki.pl", J.T("strona programu", "program website"), () =>
             {
                 try { System.Diagnostics.Process.Start("https://trenerustawki.pl"); } catch (Exception) { }
             }));
-            sp.Children.Add(Kafelki(inne.ToArray()));
+            sp.Children.Add(SiatkaMenu(inne.ToArray()));
 
             // Stopka
             var stopka = new DockPanel { Margin = new Thickness(0, 14, 0, 0), LastChildFill = false };
-            var odinstaluj = Link(J.T("Odinstaluj…", "Uninstall…"), Styl.Szary);
+            var odinstaluj = LinkMenu(J.T("Odinstaluj…", "Uninstall…"), Styl.Szary);
             odinstaluj.MouseLeftButtonDown += delegate { if (Instalator.Odinstaluj()) Close(); };
             DockPanel.SetDock(odinstaluj, Dock.Left);
             stopka.Children.Add(odinstaluj);
-            var wylacz = Przycisk(J.T("Wyłącz Trenera", "Quit Trener"), Styl.TloKafelka, Styl.Czerwony);
+            var wylacz = PrzyciskMenu(J.T("Wyłącz Trenera", "Quit Trener"), Styl.TloKafelka, Styl.Czerwony);
             wylacz.Click += delegate { Close(); };
-            var zamknij = Przycisk(J.T("Zamknij menu", "Close menu"), Styl.Zloty, Brushes.Black);
+            var zamknij = PrzyciskMenu(J.T("Zamknij menu", "Close menu"), Styl.Zloty, Brushes.Black);
             zamknij.Click += delegate { _menu.Close(); };
             DockPanel.SetDock(zamknij, Dock.Right);
             DockPanel.SetDock(wylacz, Dock.Right);
@@ -154,7 +154,7 @@ namespace TrenerUstawki
             };
             if (!pelna)
             {
-                var kup = Przycisk(J.T("Pełna wersja / wpisz kod", "Full version / enter code"), Styl.Zloty, Brushes.Black);
+                var kup = PrzyciskMenu(J.T("Pełna wersja / wpisz kod", "Full version / enter code"), Styl.Zloty, Brushes.Black);
                 kup.Click += delegate { Licencja.PokazOkno(); };
                 DockPanel.SetDock(kup, Dock.Right);
                 rzad.Children.Add(kup);
@@ -167,7 +167,7 @@ namespace TrenerUstawki
             };
         }
 
-        private static FrameworkElement Naglowek(string t)
+        private static FrameworkElement NaglowekMenu(string t)
         {
             return new TextBlock
             {
@@ -176,7 +176,7 @@ namespace TrenerUstawki
             };
         }
 
-        private static FrameworkElement Kafelki(params FrameworkElement[] el)
+        private static FrameworkElement SiatkaMenu(params FrameworkElement[] el)
         {
             var g = new UniformGrid { Columns = 2 };
             foreach (var e in el) g.Children.Add(e);
@@ -184,7 +184,7 @@ namespace TrenerUstawki
         }
 
         // Kafelek z ikona, tytulem i opisem; opcjonalna akcja pod prawym przyciskiem
-        private static FrameworkElement Kafelek(string ikona, string tytul, string opis, Action akcja, Action prawy = null)
+        private static FrameworkElement KafelekMenu(string ikona, string tytul, string opis, Action akcja, Action prawy = null)
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             sp.Children.Add(new TextBlock
@@ -205,20 +205,20 @@ namespace TrenerUstawki
             };
             b.MouseEnter += delegate { b.Background = podswietlone; };
             b.MouseLeave += delegate { b.Background = normalne; };
-            b.MouseLeftButtonDown += (s, e) => { e.Handled = true; Uruchom(akcja); };
+            b.MouseLeftButtonDown += (s, e) => { e.Handled = true; UruchomMenu(akcja); };
             if (prawy != null)
-                b.MouseRightButtonDown += (s, e) => { e.Handled = true; Uruchom(prawy); };
+                b.MouseRightButtonDown += (s, e) => { e.Handled = true; UruchomMenu(prawy); };
             return b;
         }
 
-        private static void Uruchom(Action a)
+        private static void UruchomMenu(Action a)
         {
             try { a(); }
             catch (Exception ex) { Pliki.Loguj("Menu akcja: " + ex.Message); }
         }
 
         // Wiersz z przelacznikiem wlacz/wylacz
-        private static FrameworkElement Przelacznik(string tekst, Func<bool> stan, Action<bool> ustaw)
+        private static FrameworkElement PrzelacznikMenu(string tekst, Func<bool> stan, Action<bool> ustaw)
         {
             var rzad = new DockPanel { Margin = new Thickness(0, 0, 6, 6), Background = Brushes.Transparent, Cursor = Cursors.Hand };
             var tor = new Border { Width = 38, Height = 20, CornerRadius = new CornerRadius(10), VerticalAlignment = VerticalAlignment.Center };
@@ -255,7 +255,7 @@ namespace TrenerUstawki
             {
                 bool tenEn = en;
                 bool wybrany = J.EN == tenEn;
-                var p = Przycisk(tenEn ? "English" : "Polski", wybrany ? Styl.Zloty : new SolidColorBrush(Color.FromArgb(255, 40, 44, 66)), wybrany ? Brushes.Black : Styl.Bialy);
+                var p = PrzyciskMenu(tenEn ? "English" : "Polski", wybrany ? Styl.Zloty : new SolidColorBrush(Color.FromArgb(255, 40, 44, 66)), wybrany ? Brushes.Black : Styl.Bialy);
                 p.Padding = new Thickness(12, 4, 12, 4);
                 p.Click += delegate
                 {
@@ -276,7 +276,7 @@ namespace TrenerUstawki
             };
         }
 
-        private static Button Przycisk(string t, Brush tlo, Brush kolor)
+        private static Button PrzyciskMenu(string t, Brush tlo, Brush kolor)
         {
             return new Button
             {
@@ -285,7 +285,7 @@ namespace TrenerUstawki
             };
         }
 
-        private static TextBlock Link(string t, Brush kolor)
+        private static TextBlock LinkMenu(string t, Brush kolor)
         {
             return new TextBlock
             {
