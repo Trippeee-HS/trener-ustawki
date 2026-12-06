@@ -50,7 +50,7 @@ namespace TrenerUstawki
     {
         public const string Cena = "20 zł / $4.99";
         public const int DarmoweGry = 2;
-        public const string StronaKupna = "https://trippeee-hs.github.io/trener-ustawki/#kup";
+        public const string StronaKupna = "https://trenerustawki.pl/#kup";
         private const string Sol = "TrenerUstawki-2026-licencja";
 
         // Pierwsze 16 znakow SHA-256 waznych kodow (samych kodow tu nie ma)
