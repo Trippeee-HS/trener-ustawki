@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dziękujemy / Thank you – Trener Ustawki</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  html[lang=pl] .en, html[lang=en] .pl{display:none!important}
+  body{margin:0;background:#0b0d16;color:#e3e6f0;font:16px/1.65 Inter,"Segoe UI",sans-serif}
+  .w{max-width:820px;margin:0 auto;padding:28px 22px 60px}
+  a{color:#e8c04a}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
+  .logo{font-family:Cinzel,serif;color:#e8c04a;font-weight:700;text-decoration:none;display:flex;gap:8px;align-items:center}
+  .logo img{width:30px;height:30px}
+  button{background:none;border:1px solid rgba(201,162,39,.4);color:#9aa0b6;border-radius:8px;padding:6px 10px;font:600 13px Inter,sans-serif;cursor:pointer;min-height:36px}
+  html[lang=pl] .bpl, html[lang=en] .ben{color:#e8c04a;background:rgba(232,192,74,.12)}
+  h1{font-family:Cinzel,serif;color:#fff;font-size:30px;line-height:1.15}
+  h2{color:#e8c04a;font-size:18px;margin-top:28px}
+  .uz{background:rgba(255,138,128,.12);border:1px dashed #ff8a80;padding:0 6px;border-radius:4px;color:#ffb3ab}
+  .data{color:#9aa0b6;font-size:14px}
+  .kod{font:700 24px/1.3 Consolas,monospace;letter-spacing:1px;color:#fff;background:rgba(232,192,74,.12);border:1px solid rgba(232,192,74,.5);border-radius:10px;padding:16px;text-align:center;margin:18px 0;user-select:all}
+  .kop{display:block;margin:0 auto 10px;padding:10px 18px;color:#0b0d16;background:#e8c04a;border:none;font-weight:700}
+  .szary{color:#9aa0b6}
+</style>
+</head>
+<body><div class="w">
+<header><a class="logo" href="index.html"><img src="ikona.png" alt="">Trener Ustawki</a>
+<div><button class="bpl" data-lang="pl">PL</button> <button class="ben" data-lang="en">EN</button></div></header>
+
+
+<div id="stan">
+<h1><span class="pl">Dziękujemy za zakup!</span><span class="en">Thank you for your purchase!</span></h1>
+<p id="czekaj"><span class="pl">Przygotowujemy Twój kod licencyjny…</span><span class="en">Preparing your license code…</span></p>
+<div id="gotowe" style="display:none">
+<p><span class="pl">Twój kod licencyjny:</span><span class="en">Your license code:</span></p>
+<div class="kod" id="kod"></div>
+<button class="kop" id="kopiuj"><span class="pl">Kopiuj kod</span><span class="en">Copy code</span></button>
+<p class="szary" id="mail"></p>
+</div>
+<div id="brak" style="display:none">
+<p><span class="pl">Kod jeszcze się nie pojawił. Spokojnie – przyjdzie na Twój e-mail w ciągu kilku minut. Jeśli nie dotrze w ciągu godziny (sprawdź też spam), napisz na <a href="mailto:kontakt@trenerustawki.pl">kontakt@trenerustawki.pl</a>.</span><span class="en">Your code isn't here yet. Don't worry – it will arrive by e-mail within a few minutes. If it doesn't arrive within an hour (check spam too), write to <a href="mailto:kontakt@trenerustawki.pl">kontakt@trenerustawki.pl</a>.</span></p>
+</div>
+<h2><span class="pl">Jak aktywować</span><span class="en">How to activate</span></h2>
+<ol class="pl"><li>Nie masz jeszcze Trenera? <a href="TrenerUstawki-instalator.exe">Pobierz instalator</a>.</li><li>Kliknij ikonę Trenera przy zegarze (prawy dolny róg Windows) → „Pełna wersja / wpisz kod”.</li><li>Wklej kod i kliknij „Aktywuj”. Gotowe!</li></ol>
+<ol class="en"><li>Don't have Trener yet? <a href="TrenerUstawki-instalator.exe">Download the installer</a>.</li><li>Click the Trener tray icon (next to the Windows clock) → “Full version / enter code”.</li><li>Paste the code and click “Activate”. Done!</li></ol>
+<p><a href="index.html"><span class="pl">← Wróć na stronę główną</span><span class="en">← Back to the home page</span></a></p>
+</div>
+</div>
+<script>
+{
+  const WORKER = "https://kody.trenerustawki.workers.dev";
+  const s = new URLSearchParams(location.search).get('s') || '';
+  const $ = id => document.getElementById(id);
+  let proby = 0;
+  const pokaz = j => {
+    $('czekaj').style.display = 'none'; $('gotowe').style.display = '';
+    $('kod').textContent = j.kod;
+    const pl = document.documentElement.lang === 'pl';
+    if (j.email) $('mail').textContent = (pl ? 'Wysłaliśmy go też na: ' : 'We also sent it to: ') + j.email;
+  };
+  const pytaj = () => {
+    fetch(WORKER + '/kod?s=' + encodeURIComponent(s), { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(j => { if (j && j.kod) pokaz(j); else dalej(); })
+      .catch(dalej);
+  };
+  const dalej = () => { if (++proby < 20) setTimeout(pytaj, 2000); else { $('czekaj').style.display = 'none'; $('brak').style.display = ''; } };
+  if (s && WORKER.indexOf('__') < 0) pytaj(); else { $('czekaj').style.display = 'none'; $('brak').style.display = ''; }
+  $('kopiuj').addEventListener('click', () => { try { navigator.clipboard.writeText($('kod').textContent); } catch (e) {} });
+}
+</script>
+<script>
+{
+  const ustaw = l => { document.documentElement.lang = l; try { localStorage.setItem('jezyk', l); } catch (e) {} };
+  let l = 'pl';
+  try { l = localStorage.getItem('jezyk') || ((navigator.language || 'pl').toLowerCase().startsWith('pl') ? 'pl' : 'en'); } catch (e) {}
+  ustaw(l);
+  document.querySelectorAll('button[data-lang]').forEach(b => b.addEventListener('click', () => ustaw(b.dataset.lang)));
+}
+</script>
+</body></html>
