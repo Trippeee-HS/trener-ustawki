@@ -23,6 +23,12 @@ namespace TrenerUstawki
             try { Directory.SetCurrentDirectory(AppDomain.CurrentDomain.BaseDirectory); }
             catch (Exception) { }
             Pliki.SprzatnijStare();
+            // Uruchomiony spoza folderu programu (np. z Pobranych) = instalator
+            if (!args.Contains("/autostart") && Instalator.PotrzebnaInstalacja())
+            {
+                if (Instalator.Zainstaluj())
+                    return;
+            }
             bool nowy;
             using (var mutex = new Mutex(true, "TrenerUstawki_jedna_instancja", out nowy))
             {

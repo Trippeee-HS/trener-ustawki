@@ -1,4 +1,4 @@
-30
+31
 Walki.cs
 Znaczniki.cs
 Symulator.cs
@@ -13,6 +13,7 @@ Bohaterowie.cs
 Strzalka.cs
 Aktualizacje.cs
 Styl.cs
+Instalator.cs
 Podglad.cs
 Oceny.cs
 zbuduj.bat

@@ -1463,6 +1463,13 @@ namespace TrenerUstawki
                 menu.Items.Add(_ikonaAktualizacja);
 
                 menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+                var instalator = new System.Windows.Forms.ToolStripMenuItem("Zapisz instalator na pulpicie (dla znajomych)");
+                instalator.Click += delegate { Dispatcher.BeginInvoke(new Action(Instalator.ZapiszInstalatorNaPulpicie)); };
+                menu.Items.Add(instalator);
+                var odinstaluj = new System.Windows.Forms.ToolStripMenuItem("Odinstaluj Trenera…");
+                odinstaluj.Click += delegate { Dispatcher.BeginInvoke(new Action(() => { if (Instalator.Odinstaluj()) Close(); })); };
+                menu.Items.Add(odinstaluj);
+
                 var zamknij = new System.Windows.Forms.ToolStripMenuItem("Zamknij Trenera");
                 zamknij.Click += delegate { Close(); };
                 menu.Items.Add(zamknij);
@@ -1531,6 +1538,14 @@ namespace TrenerUstawki
             {
                 Pliki.Loguj("Ikona programu: " + ex.Message);
             }
+            // Instalacja z jednego pliku nie ma jeszcze ikona.ico - bierzemy ikone wbudowana w exe
+            try
+            {
+                var wbudowana = System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
+                if (wbudowana != null)
+                    return new System.Drawing.Icon(wbudowana, System.Windows.Forms.SystemInformation.SmallIconSize);
+            }
+            catch (Exception) { }
             return NarysujIkone();
         }
 
