@@ -162,7 +162,7 @@ namespace TrenerUstawki
         private static Dictionary<string, EfektKarty> _baza;
         private static bool _zmiany;
         private static DateTime _ostatniZapis = DateTime.MinValue;
-        private static string Plik { get { return Path.Combine(Pliki.Folder, "efekty.txt"); } }
+        private static string Plik { get { return Path.Combine(Pliki.Folder, "efekty2.txt"); } }   // 2: bez liczenia statystyk tokenow jako wzmocnien
         private static readonly CultureInfo Ci = CultureInfo.InvariantCulture;
 
         private static void Wczytaj()

@@ -638,6 +638,9 @@ namespace TrenerUstawki
         {
             var b = AktywnyBlokEfektu();
             if (b == null) return;
+            // Statystyki ustawiane stronnikowi przywolanemu w tym samym bloku to nie wzmocnienie (to token)
+            if (b.Utworzone.Contains(id))
+                return;
             var t = Encja(id);
             int nowa;
             if (t == null || Tekst(t, "CARDTYPE") != "MINION" || Liczba(t, "CONTROLLER") != b.Kontroler || !int.TryParse(wartosc, out nowa))
