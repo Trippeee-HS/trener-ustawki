@@ -65,10 +65,10 @@ namespace TrenerUstawki
         private readonly OknoEtykiet _etykiety = new OknoEtykiet();
         private readonly OknoZnacznikow _znaczniki = new OknoZnacznikow();
         // Uklad dopasowany do Hearthstone (1920x1080): prawa kolumna za plansza, lobby pod panelem HDT
-        private readonly PanelOkno _panelWalka = new PanelOkno("walka", "Walka", 1652, 58, true, 232);
+        private readonly PanelOkno _panelWalka = new PanelOkno("walka", J.T("Walka", "Combat"), 1652, 58, true, 232);
         private readonly PanelOkno _panelBuildy = new PanelOkno("buildy", "Build", 1652, 732, true, Kafelki.Szerokosc);
         private readonly PanelOkno _panelLobby = new PanelOkno("lobby", "Lobby", 12, 650, false, 198);
-        private readonly PanelOkno _panelWybor = new PanelOkno("wybor", "Ocena wyboru", 12, 300, false, 210);
+        private readonly PanelOkno _panelWybor = new PanelOkno("wybor", J.T("Ocena wyboru", "Choice rating"), 12, 300, false, 210);
         private readonly OknoPodgladu _podglad = new OknoPodgladu();
         private DispatcherTimer _timerPodgladu;
         private const double TempoX = 1652, TempoY = 216;
@@ -87,6 +87,12 @@ namespace TrenerUstawki
         {
             _autostart = autostart;
             _zaktualizowano = zaktualizowano;
+            // Krotka animacja powitalna przy recznym uruchomieniu
+            if (!autostart && !zaktualizowano)
+            {
+                try { new OknoPowitania().Show(); }
+                catch (Exception ex) { Pliki.Loguj("Powitanie: " + ex.Message); }
+            }
             Title = "Trener Ustawki";
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -112,18 +118,19 @@ namespace TrenerUstawki
 
             MouseLeftButtonDown += (s, e) =>
             {
+                if (Licencja.Zablokowane) { Licencja.PokazOkno(); return; }
                 if (Uklad.Zablokowane) return;
                 try { DragMove(); _tempoZapisane = true; ZapiszPozycje(); }
                 catch (Exception) { }
             };
 
             var menu = new ContextMenu();
-            menu.Items.Add(Pozycja("Otwórz notatki", OtworzNotatki));
-            menu.Items.Add(Pozycja("Statystyki moich gier", PokazStatystyki));
+            menu.Items.Add(Pozycja(J.T("Otwórz notatki", "Open notes"), OtworzNotatki));
+            menu.Items.Add(Pozycja(J.T("Statystyki moich gier", "My game statistics"), PokazStatystyki));
             menu.Items.Add(new Separator());
-            menu.Items.Add(Pozycja("Większy", delegate { ZmienSkale(0.1); }));
+            menu.Items.Add(Pozycja(J.T("Większy", "Larger"), delegate { ZmienSkale(0.1); }));
             menu.Items.Add(Pozycja("Mniejszy", delegate { ZmienSkale(-0.1); }));
-            _menuAutostart = new MenuItem { Header = "Uruchamiaj z Windows", IsCheckable = true };
+            _menuAutostart = new MenuItem { Header = J.T("Uruchamiaj z Windows", "Start with Windows"), IsCheckable = true };
             _menuAutostart.Click += delegate
             {
                 Autostart.Ustaw(_menuAutostart.IsChecked);
@@ -131,7 +138,7 @@ namespace TrenerUstawki
             };
             menu.Items.Add(_menuAutostart);
             menu.Items.Add(new Separator());
-            menu.Items.Add(Pozycja("Zamknij Trenera", delegate { Close(); }));
+            menu.Items.Add(Pozycja(J.T("Zamknij Trenera", "Close Trener"), delegate { Close(); }));
             menu.Opened += delegate { _menuAutostart.IsChecked = Autostart.Wlaczony; };
             ContextMenu = menu;
 
@@ -226,7 +233,9 @@ namespace TrenerUstawki
                     PowiadomOAktualizacji();
                 }
 
-                bool hsNaWierzchu = HearthstoneNaWierzchu();
+                bool blokada = Licencja.Zablokowane;   // po okresie probnym bez kodu: tylko informacja w Tempo
+                PoKoncuGry();
+                bool hsNaWierzchu = HearthstoneNaWierzchu() && !blokada;
                 _strzalka.Aktualizuj(_notatki.Strzalka && hsNaWierzchu && !WalkaNaEkranie() && SugerujUlepszenie(_widok));
                 _etykiety.Aktualizuj(hsNaWierzchu && _widok.WUstawce && _widok.Tura <= 0 && !_widok.Zakonczona && _widok.OpcjeWKolejnosci
                                      ? _widok.OpcjeBohatera : null);
@@ -251,6 +260,25 @@ namespace TrenerUstawki
                 _znaczniki.Aktualizuj(sklep ? _stan.Karczma : null, wybrany, _notatki, KartaDlaPartnera(), ustawienie,
                                       sklep ? NajlepszyZakup(_stan) : -1);
 
+                if (blokada)
+                {
+                    _panelBuildy.Schowaj();
+                    _panelLobby.Schowaj();
+                    _panelWalka.Schowaj();
+                    _panelWybor.Schowaj();
+                    _podglad.Schowaj();
+                    bool hs = HearthstoneNaWierzchu();
+                    if (!(widoczny || hs))
+                    {
+                        if (Visibility == Visibility.Visible) Hide();
+                        return;
+                    }
+                    UstawTempoDomyslnie();
+                    if (Visibility != Visibility.Visible) Show();
+                    Topmost = true;
+                    Rysuj();
+                    return;
+                }
                 if (!widoczny)
                 {
                     if (Visibility == Visibility.Visible) Hide();
@@ -309,7 +337,15 @@ namespace TrenerUstawki
             var linie = new List<Tuple<string, Brush, bool>>();
             var s = _widok;
 
-            if (s.WUstawce && s.Tura <= 0 && s.OpcjeBohatera.Count > 0 && !s.Zakonczona)
+            if (Licencja.Zablokowane)
+            {
+                linie.Add(L("TRENER USTAWKI", Zloty, true));
+                linie.Add(L(J.T("Darmowy okres próbny się skończył (" + Licencja.DarmoweGry + " Ustawki).",
+                                "Your free trial has ended (" + Licencja.DarmoweGry + " Battlegrounds games)."), Bialy, true));
+                linie.Add(L(J.T("Pełna wersja: " + Licencja.Cena + " jednorazowo.", "Full version: " + Licencja.Cena + " one-time."), Zielony, false));
+                linie.Add(L(J.T("Kliknij to okienko, żeby wpisać kod albo go kupić.", "Click this window to enter a code or buy one."), Szary, false));
+            }
+            else if (s.WUstawce && s.Tura <= 0 && s.OpcjeBohatera.Count > 0 && !s.Zakonczona)
             {
                 RysujWyborBohatera(s, linie);
             }
@@ -317,14 +353,17 @@ namespace TrenerUstawki
             {
                 linie.Add(L("TRENER USTAWKI", Zloty, true));
                 string k = _czytnik.Komunikat;
-                linie.Add(L(k ?? (s.WUstawce ? "Wybierz bohatera..." : "Czekam na grę w Ustawce."), Szary, false));
+                linie.Add(L(k ?? (s.WUstawce ? J.T("Wybierz bohatera...", "Pick your hero...") : J.T("Czekam na grę w Ustawce.", "Waiting for a Battlegrounds game.")), Szary, false));
             }
             else if (s.Zakonczona)
             {
                 linie.Add(L("TRENER USTAWKI", Zloty, true));
-                linie.Add(L(s.Miejsce > 0 ? "Gra zakończona – miejsce " + s.Miejsce + ". Zapisane w historii." : "Gra zakończona.", Szary, false));
+                linie.Add(L(s.Miejsce > 0 ? J.T("Gra zakończona – miejsce ", "Game over – place ") + s.Miejsce + J.T(". Zapisane w historii.", ". Saved to history.") : J.T("Gra zakończona.", "Game over."), Szary, false));
                 DodajSesje(s, linie);
-                linie.Add(L("Statystyki: prawy klik – Statystyki moich gier.", Szary, false));
+                if (!Licencja.Aktywna)
+                    linie.Add(L(J.T("Okres próbny: zostało darmowych Ustawek: " + Licencja.PozostaloDarmowych,
+                                    "Free trial: games left: " + Licencja.PozostaloDarmowych), Pomaranczowy, false));
+                linie.Add(L(J.T("Statystyki: prawy klik – Statystyki moich gier.", "Statistics: right-click – My game statistics."), Szary, false));
             }
             else
             {
@@ -334,12 +373,12 @@ namespace TrenerUstawki
             if (_zaktualizowano && (DateTime.Now - _start).TotalSeconds < 45)
             {
                 var info = new List<Tuple<string, Brush, bool>>();
-                info.Add(L("Zaktualizowano pomyślnie do wersji " + Aktualizacje.Wersja + "!", Zielony, true));
+                info.Add(L(J.T("Zaktualizowano pomyślnie do wersji ", "Successfully updated to version ") + Aktualizacje.Wersja + "!", Zielony, true));
                 var zmiany = Aktualizacje.CoNowego;
                 foreach (var z in zmiany.Take(6))
                     info.Add(L("+ " + z, Zielony, false));
                 if (zmiany.Length > 6)
-                    info.Add(L("…i więcej: ikona przy zegarze → „Co nowego”.", Szary, false));
+                    info.Add(L(J.T("…i więcej: ikona przy zegarze → „Co nowego”.", "…and more: tray icon → “What's new”."), Szary, false));
                 info.Add(L("", Bialy, false));
                 linie.InsertRange(0, info);
             }
@@ -347,7 +386,7 @@ namespace TrenerUstawki
             if (Aktualizacje.DostepnaWersja > Aktualizacje.Wersja)
             {
                 linie.Insert(0, L("", Bialy, false));
-                linie.Insert(0, L("Nowa wersja Trenera (" + Aktualizacje.DostepnaWersja + ") zainstaluje się sama po tej grze. Albo teraz: ikona przy zegarze → „Zaktualizuj teraz”.", Pomaranczowy, false));
+                linie.Insert(0, L(J.T("Nowa wersja Trenera (", "New Trener version (") + Aktualizacje.DostepnaWersja + J.T(") zainstaluje się sama po tej grze. Albo teraz: ikona przy zegarze → „Zaktualizuj teraz”.", ") will install itself after this game. Or now: tray icon → “Update now”."), Pomaranczowy, false));
             }
 
             string klucz = string.Join("\n", linie.Select(x => x.Item1).ToArray()) + _skala.ScaleX;
@@ -408,10 +447,10 @@ namespace TrenerUstawki
         private void RysujGre(StanGry s, List<Tuple<string, Brush, bool>> linie)
         {
             int poziom = Math.Max(1, s.Poziom);
-            linie.Add(L("TRENER USTAWKI  -  tura " + s.Tura + (s.Walka ? " · walka" : ""), Zloty, true));
-            linie.Add(L(ZnakStat + "Poziom|" + poziom + "|Życie|" + (s.ZnamZycie ? s.Zycie.ToString() : "?") +
-                        "|Złoto|" + (!s.Walka && s.Zloto >= 0 ? s.Zloto.ToString() : "–") +
-                        (!s.Walka && s.KosztUlepszenia >= 0 && poziom < 6 ? "|Ulepsz.|" + s.KosztUlepszenia : ""), Bialy, false));
+            linie.Add(L("TRENER USTAWKI  -  tura " + s.Tura + (s.Walka ? J.T(" · walka", " · combat") : ""), Zloty, true));
+            linie.Add(L(ZnakStat + J.T("Poziom|", "Tier|") + poziom + J.T("|Życie|", "|Health|") + (s.ZnamZycie ? s.Zycie.ToString() : "?") +
+                        J.T("|Złoto|", "|Gold|") + (!s.Walka && s.Zloto >= 0 ? s.Zloto.ToString() : "–") +
+                        (!s.Walka && s.KosztUlepszenia >= 0 && poziom < 6 ? J.T("|Ulepsz.|", "|Upgrade|") + s.KosztUlepszenia : ""), Bialy, false));
 
             DodajSesje(s, linie);
 
@@ -425,21 +464,46 @@ namespace TrenerUstawki
             if (s.Plansza.Count > 0)
             {
                 linie.Add(L("", Bialy, false));
-                linie.Add(L("Twoja plansza: " + string.Join(", ",
+                linie.Add(L(J.T("Twoja plansza: ", "Your board: ") + string.Join(", ",
                     s.Plansza.Select(p => p.Value + "x " + Nazwa(p.Key)).ToArray()), Bialy, false));
             }
 
             // Przypomnienie o niewykorzystanej mocy bohatera
             if (!s.Walka && s.MocDoUzycia)
-                linie.Add(L("Moc bohatera jeszcze nieużyta w tej turze.", Niebieski, false));
+                linie.Add(L(J.T("Moc bohatera jeszcze nieużyta w tej turze.", "Hero power not used yet this turn."), Niebieski, false));
 
             // Potrojne (tylko w karczmie)
             if (!s.Walka && s.Pary.Count > 0)
             {
-                linie.Add(L("Do potrojenia (szukaj 3. kopii): " + string.Join(", ",
+                linie.Add(L(J.T("Do potrojenia (szukaj 3. kopii): ", "Triples (look for a 3rd copy): ") + string.Join(", ",
                     s.Pary.Select(p => p.Key).ToArray()), Niebieski, false));
             }
 
+        }
+
+        // --- Po skonczonej grze (gdy koniec jest juz na ekranie): prosba o opinie, koniec okresu probnego ---
+        private string _koniecObsluzony;
+
+        private void PoKoncuGry()
+        {
+            var s = _widok;
+            if (s == null || !s.WUstawce || !s.Zakonczona || s.StartGry == null || s.StartGry == _koniecObsluzony)
+                return;
+            if (WalkaNaEkranie())
+                return;
+            _koniecObsluzony = s.StartGry;
+            try
+            {
+                int gier = Historia.Wczytaj().Count;
+                if (Licencja.Zablokowane)
+                    Licencja.PokazOkno();
+                else
+                    Opinie.MozeZapytaj(gier);
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("Po grze: " + ex.Message);
+            }
         }
 
         // --- Ranking w biezacej sesji (z HDT) ---
@@ -450,8 +514,9 @@ namespace TrenerUstawki
                 return;
             int bilans = ses[0] - ses[1];
             int n = ses[2];
-            string gier = n == 1 ? "gra" : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? "gry" : "gier";
-            linie.Add(L("Sesja: " + (bilans > 0 ? "+" : bilans < 0 ? "−" : "±") + Math.Abs(bilans) + " MMR  (" + n + " " + gier +
+            string gier = J.EN ? (n == 1 ? "game" : "games")
+                        : n == 1 ? "gra" : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? "gry" : "gier";
+            linie.Add(L(J.T("Sesja: ", "Session: ") + (bilans > 0 ? "+" : bilans < 0 ? "−" : "±") + Math.Abs(bilans) + J.T(" MMR  (", " MMR  (") + n + " " + gier +
                         ":  ▲" + ses[0] + "  ▼" + ses[1] + ")", bilans >= 0 ? Zielony : Czerwony, true));
         }
 
@@ -484,15 +549,15 @@ namespace TrenerUstawki
                 Brush kolor = Bialy;
                 if (!o.Wartosc.HasValue)
                 {
-                    ocena = "brak danych";
+                    ocena = J.T("brak danych", "no data");
                     kolor = Szary;
                 }
                 else
                 {
                     double v = o.Wartosc.Value;
-                    ocena = o.Przedmiot ? "śr. miejsce " + v.ToString("0.00", pl)
-                          : v < 0 ? "gracze kończą o " + (-v).ToString("0.00", pl) + " wyżej"
-                          : "gracze kończą o " + v.ToString("0.00", pl) + " niżej";
+                    ocena = o.Przedmiot ? J.T("śr. miejsce ", "avg. place ") + v.ToString("0.00", pl)
+                          : v < 0 ? J.T("gracze kończą o ", "players finish ") + (-v).ToString("0.00", pl) + J.T(" wyżej", " places higher")
+                          : J.T("gracze kończą o ", "players finish ") + v.ToString("0.00", pl) + J.T(" niżej", " places lower");
                     if (znane.Count >= 2 && Math.Abs(v - najlepsza) < 1e-9) kolor = Zielony;
                     else if (!o.Przedmiot && v > 0.05) kolor = Pomaranczowy;
                 }
@@ -500,7 +565,7 @@ namespace TrenerUstawki
                 w.Add(new Wiersz((naj ? "★ " : nr + ". ") + o.Nazwa, naj ? Zielony : Bialy, true) { Rozmiar = 13 });
                 w.Add(new Wiersz("    " + ocena, kolor == Zielony ? Szary : kolor, false) { Rozmiar = 12 });
             }
-            w.Add(new Wiersz("Kolejność jak na ekranie, od lewej. Dane: Firestone, ostatni tydzień.", Szary, false) { Rozmiar = 11 });
+            w.Add(new Wiersz(J.T("Kolejność jak na ekranie, od lewej. Dane: Firestone, ostatni tydzień.", "Same order as on screen, from the left. Data: Firestone, last week."), Szary, false) { Rozmiar = 11 });
             return w;
         }
 
@@ -532,7 +597,7 @@ namespace TrenerUstawki
             {
                 var s = _stan;
                 Rect gra;
-                if (s == null || !s.WUstawce || s.Zakonczona || s.Tura <= 0 || s.Tablica == null || s.Tablica.Count == 0
+                if (s == null || Licencja.Zablokowane || !s.WUstawce || s.Zakonczona || s.Tura <= 0 || s.Tablica == null || s.Tablica.Count == 0
                     || !HearthstoneNaWierzchu() || !OknoStrzalki.ObszarGry(this, out gra) || gra.Height < 200)
                 {
                     _podglad.Schowaj();
@@ -602,7 +667,7 @@ namespace TrenerUstawki
                     continue;
                 string nazwa = g.Nazwa;
                 if (string.IsNullOrEmpty(nazwa) || (nazwa.IndexOf(' ') < 0 && nazwa.IndexOf('_') >= 0))
-                    nazwa = mojaDruzyna ? "Partner" : "Rywal";
+                    nazwa = mojaDruzyna ? "Partner" : J.T("Rywal", "Opponent");
                 MigawkaWalki m = null;
                 List<StronnikSym> plansza = null;
                 if (mojaDruzyna && s.Duo)
@@ -616,7 +681,7 @@ namespace TrenerUstawki
                 if (m != null)
                 {
                     int ile = s.Tura - m.Tura;
-                    dopisek = ile <= 0 ? "ta tura" : ile == 1 ? "1 tura temu" : ile + (ile >= 2 && ile <= 4 ? " tury temu" : " tur temu");
+                    dopisek = ile <= 0 ? J.T("ta tura", "this turn") : ile == 1 ? J.T("1 tura temu", "1 turn ago") : ile + (ile >= 2 && ile <= 4 ? J.T(" tury temu", " turns ago") : J.T(" tur temu", " turns ago"));
                 }
                 if (panel.Children.Count > 0)
                     panel.Children.Add(new Border { Height = 8 });
@@ -625,7 +690,7 @@ namespace TrenerUstawki
                 {
                     panel.Children.Add(new TextBlock
                     {
-                        Text = mojaDruzyna ? "Brak planszy partnera z jego walki." : "Jeszcze nie walczyliście – nie znam planszy.",
+                        Text = mojaDruzyna ? J.T("Brak planszy partnera z jego walki.", "No partner board from their combat yet.") : J.T("Jeszcze nie walczyliście – nie znam planszy.", "You haven't fought yet – board unknown."),
                         Foreground = Szary, FontFamily = Styl.Tekstowa, FontSize = 12, TextWrapping = TextWrapping.Wrap
                     });
                     continue;
@@ -635,7 +700,7 @@ namespace TrenerUstawki
                     string id = x.Karta;
                     string baza = id != null && id.EndsWith("_G", StringComparison.Ordinal) ? id.Substring(0, id.Length - 2) : id;
                     string n = baza != null ? Karty.Nazwa(baza) : null;
-                    panel.Children.Add(Kafelki.Stronnik(baza, (n ?? "?") + (id != baza ? " (złoty)" : ""), x.Atak, x.Zdrowie,
+                    panel.Children.Add(Kafelki.Stronnik(baza, (n ?? "?") + (id != baza ? J.T(" (złoty)", " (golden)") : ""), x.Atak, x.Zdrowie,
                                                         x.Tarcza, x.Prowokacja, x.Odrodzenie, x.Jad, x.Szal));
                 }
             }
@@ -735,17 +800,17 @@ namespace TrenerUstawki
                 kto = "Partner";
             if (pp.Key == null || pp.Value < 2)
             {
-                w.Add(new Wiersz(kto + ": mieszana plansza", Szary, false) { Rozmiar = 12.5 });
+                w.Add(new Wiersz(kto + J.T(": mieszana plansza", ": mixed board"), Szary, false) { Rozmiar = 12.5 });
                 return w;
             }
             string plemie = Nazwa(pp.Key);
-            w.Add(new Wiersz(kto + " zbiera: " + plemie + " (" + pp.Value + "/" + _partner.Nasi.Count + ")", Niebieski, false) { Rozmiar = 12.5 });
+            w.Add(new Wiersz(kto + J.T(" zbiera: ", " collects: ") + plemie + " (" + pp.Value + "/" + _partner.Nasi.Count + ")", Niebieski, false) { Rozmiar = 12.5 });
             var reka = s.MojaReka.Distinct().Where(k => DlaPartnera(k, pp.Key, s)).Select(k => Karty.Nazwa(k)).Where(n => !string.IsNullOrEmpty(n)).Take(3).ToList();
             if (reka.Count > 0)
-                w.Add(new Wiersz("Podaj partnerowi: " + string.Join(", ", reka.ToArray()), Zielony, true) { Rozmiar = 12.5 });
+                w.Add(new Wiersz(J.T("Podaj partnerowi: ", "Pass to partner: ") + string.Join(", ", reka.ToArray()), Zielony, true) { Rozmiar = 12.5 });
             var karczma = s.Karczma.Select(k => k.Value).Distinct().Where(k => DlaPartnera(k, pp.Key, s)).Select(k => Karty.Nazwa(k)).Where(n => !string.IsNullOrEmpty(n)).Take(3).ToList();
             if (karczma.Count > 0)
-                w.Add(new Wiersz("W karczmie dla partnera: " + string.Join(", ", karczma.ToArray()), Szary, false) { Rozmiar = 12.5 });
+                w.Add(new Wiersz(J.T("W karczmie dla partnera: ", "In tavern for partner: ") + string.Join(", ", karczma.ToArray()), Szary, false) { Rozmiar = 12.5 });
             return w;
         }
 
@@ -768,13 +833,13 @@ namespace TrenerUstawki
                     }
                     return Tuple.Create(tekst, jest);
                 }).ToList();
-                w.Add(new Wiersz("PLEMIONA W GRZE", Zloty, true));
+                w.Add(new Wiersz(J.T("PLEMIONA W GRZE", "TRIBES IN GAME"), Zloty, true));
                 w.Add(new Wiersz("T|" + string.Join(",", plemiona.Select(x => x.Item1).ToArray()), Bialy, false)
                 {
                     Element = () => Styl.RzadPlakietek(plemiona.Select(x => Styl.Plakietka(x.Item1, x.Item2 ? Zielony : Bialy)).ToArray())
                 });
                 if (plemiona.Any(x => x.Item2))
-                    w.Add(new Wiersz("Zielone: karty plemienia w karczmie mają +atak/+zdrowie.", Szary, false) { Rozmiar = 11 });
+                    w.Add(new Wiersz(J.T("Zielone: karty plemienia w karczmie mają +atak/+zdrowie.", "Green: that tribe's tavern cards have +attack/+health."), Szary, false) { Rozmiar = 11 });
             }
 
             var zbierane = s.Rywale.Where(r => r.GlownePlemie != null)
@@ -786,7 +851,7 @@ namespace TrenerUstawki
             {
                 string moje = s.GlownePlemie;
                 var el = zbierane.Select(k => Tuple.Create(Nazwa(k.Key) + " ×" + k.Value, k.Key == moje && k.Value >= 1)).ToList();
-                w.Add(new Wiersz("RYWALE ZBIERAJĄ", Zloty, true));
+                w.Add(new Wiersz(J.T("RYWALE ZBIERAJĄ", "OPPONENTS COLLECT"), Zloty, true));
                 w.Add(new Wiersz("R|" + string.Join(",", el.Select(x => x.Item1 + x.Item2).ToArray()), Bialy, false)
                 {
                     Element = () => Styl.RzadPlakietek(el.Select(x => Styl.Plakietka(x.Item1, x.Item2 ? Pomaranczowy : Niebieski)).ToArray())
@@ -795,7 +860,7 @@ namespace TrenerUstawki
                 {
                     int ilu = zbierane.Where(k => k.Key == moje).Select(k => k.Value).FirstOrDefault();
                     if (ilu >= 2)
-                        w.Add(new Wiersz(Nazwa(moje) + " zbiera też " + ilu + " rywali – karty będą rzadsze.", Pomaranczowy, false) { Rozmiar = 12.5 });
+                        w.Add(new Wiersz(Nazwa(moje) + J.T(" zbiera też ", " is also collected by ") + ilu + J.T(" rywali – karty będą rzadsze.", " opponents – cards will be rarer."), Pomaranczowy, false) { Rozmiar = 12.5 });
                 }
             }
             w.AddRange(WierszePartnera(s));
@@ -818,7 +883,7 @@ namespace TrenerUstawki
                 var b0 = wybrany;
                 w.Add(new Wiersz("B|" + b0.Id, Bialy, false)
                 {
-                    Element = () => Kafelki.Build(b0.Ocena, b0.Nazwa, "trudność: " + b0.TrudnoscPl, true)
+                    Element = () => Kafelki.Build(b0.Ocena, b0.Nazwa, J.T("trudność: ", "difficulty: ") + b0.TrudnoscPl, true)
                 });
                 foreach (var rola in new[] { "CORE", "ADDON" })
                 {
@@ -826,7 +891,7 @@ namespace TrenerUstawki
                     if (karty.Count == 0) continue;
                     int mam = karty.Count(k => s.MojeKarty.Contains(k.Id));
                     w.Add(new Wiersz("", Bialy, false));
-                    w.Add(new Wiersz((rola == "CORE" ? "KLUCZOWE " : "DODATKI ") + mam + "/" + karty.Count, rola == "CORE" ? Zloty : Szary, true) { Rozmiar = 12 });
+                    w.Add(new Wiersz((rola == "CORE" ? J.T("KLUCZOWE ", "CORE ") : J.T("DODATKI ", "ADDONS ")) + mam + "/" + karty.Count, rola == "CORE" ? Zloty : Szary, true) { Rozmiar = 12 });
                     var posortowane = karty.OrderBy(k2 => Karty.Poziom(k2.Id) == 0 ? 9 : Karty.Poziom(k2.Id)).ThenBy(k2 => k2.Nazwa).ToList();
                     foreach (var k in posortowane)
                     {
@@ -845,10 +910,10 @@ namespace TrenerUstawki
                 if (!string.IsNullOrEmpty(wybrany.KiedyWejsc))
                 {
                     w.Add(new Wiersz("", Bialy, false));
-                    w.Add(new Wiersz("Wejdź, gdy masz: " + wybrany.KiedyWejsc, Szary, false));
+                    w.Add(new Wiersz(J.T("Wejdź, gdy masz: ", "Go for it when you have: ") + wybrany.KiedyWejsc, Szary, false));
                 }
                 w.Add(new Wiersz("", Bialy, false));
-                var odznacz = new Wiersz("× Zmień build", Pomaranczowy, false);
+                var odznacz = new Wiersz(J.T("× Zmień build", "× Change build"), Pomaranczowy, false);
                 odznacz.Klik = () => { _wybranyBuild = null; };
                 w.Add(odznacz);
                 return w;
@@ -856,19 +921,19 @@ namespace TrenerUstawki
 
             if (s.PlemionaWGrze.Count == 0)
             {
-                w.Add(new Wiersz("Czekam na pierwszą karczmę...", Szary, false));
+                w.Add(new Wiersz(J.T("Czekam na pierwszą karczmę...", "Waiting for the first tavern..."), Szary, false));
                 return w;
             }
             var lista = Buildy.Dopasuj(s);
             if (lista.Count == 0)
                 return w;
-            w.Add(new Wiersz("Kliknij build, żeby go grać" + (s.PlemionaWGrze.Count < 5 ? " (znane plemiona: " + s.PlemionaWGrze.Count + "/5)" : "") + ":",
+            w.Add(new Wiersz(J.T("Kliknij build, żeby go grać", "Click a build to play it") + (s.PlemionaWGrze.Count < 5 ? J.T(" (znane plemiona: ", " (known tribes: ") + s.PlemionaWGrze.Count + "/5)" : "") + ":",
                              Szary, false) { Rozmiar = 12 });
             foreach (var p in lista.Take(6))
             {
                 var b = p.Build;
                 string id = b.Id;
-                string opis = b.TrudnoscPl + "  ·  masz " + p.Mam + "/" + p.Wszystkich + " kluczowych";
+                string opis = b.TrudnoscPl + J.T("  ·  masz ", "  ·  you have ") + p.Mam + "/" + p.Wszystkich + J.T(" kluczowych", " core");
                 var wiersz = new Wiersz("L|" + id + "|" + p.Mam, Bialy, false);
                 bool dobry = p.Mam >= 2;
                 wiersz.Element = () => Kafelki.Build(b.Ocena, b.Nazwa, opis, dobry);
@@ -1064,7 +1129,7 @@ namespace TrenerUstawki
                     // Numery docelowych miejsc pokazujemy na stronnikach na planszy; w okienku tylko krotka linia
                     _celUstawienia = m.Nasi.Select(x => x.Pozycja).ToArray();
                     _ustawienieDla = klucz;
-                    _podpowiedzUstawienia = "Lepsze ustawienie: +" + Math.Round((najlepsza - start) * 100) + " pkt – przestaw stronników według numerów na planszy.";
+                    _podpowiedzUstawienia = J.T("Lepsze ustawienie: +", "Better order: +") + Math.Round((najlepsza - start) * 100) + J.T(" pkt – przestaw stronników według numerów na planszy.", " pts – rearrange minions by the numbers on your board.");
                 }
             }
             catch (Exception ex)
@@ -1095,10 +1160,10 @@ namespace TrenerUstawki
                 if (r == null)
                     return w;
                 stara = s.PrzedWalka.StaraPlansza > 2;
-                w.Add(new Wiersz("Następna walka: " + s.PrzedWalka.Rywal +
-                                 (s.PrzedWalka.StaraPlansza > 1 ? " (plansza sprzed " + s.PrzedWalka.StaraPlansza + " tur)" : ""), Szary, false) { Rozmiar = 12 });
+                w.Add(new Wiersz(J.T("Następna walka: ", "Next combat: ") + s.PrzedWalka.Rywal +
+                                 (s.PrzedWalka.StaraPlansza > 1 ? J.T(" (plansza sprzed ", " (board from ") + s.PrzedWalka.StaraPlansza + J.T(" tur)", " turns ago)") : ""), Szary, false) { Rozmiar = 12 });
                 if (stara)
-                    w.Add(new Wiersz("Tylko szacunek – rywal mógł mocno zmienić planszę.", Pomaranczowy, false) { Rozmiar = 11.5 });
+                    w.Add(new Wiersz(J.T("Tylko szacunek – rywal mógł mocno zmienić planszę.", "Estimate only – the opponent may have changed their board a lot."), Pomaranczowy, false) { Rozmiar = 11.5 });
                 podpowiedz = PodpowiedzUstawienia(s.PrzedWalka);
             }
             else
@@ -1116,8 +1181,8 @@ namespace TrenerUstawki
             w.Add(new Wiersz("E|" + Proc(r[3]) + "|" + Proc(r[4]), Bialy, false)
             {
                 Element = () => Styl.RzadPlakietek(
-                    Styl.Plakietka("Eliminacja " + Proc(rr[3]), rr[3] >= 0.5 ? Zielony : Szary),
-                    rr[4] > 0.005 ? Styl.Plakietka("Ryzyko " + Proc(rr[4]), Czerwony) : null)
+                    Styl.Plakietka(J.T("Eliminacja ", "Lethal ") + Proc(rr[3]), rr[3] >= 0.5 ? Zielony : Szary),
+                    rr[4] > 0.005 ? Styl.Plakietka(J.T("Ryzyko ", "Risk ") + Proc(rr[4]), Czerwony) : null)
             });
             if (podpowiedz != null)
                 w.Add(new Wiersz(podpowiedz, Niebieski, false) { Rozmiar = 12 });
@@ -1131,7 +1196,7 @@ namespace TrenerUstawki
                 if (!Buildy.MamDane)
                 {
                     Buildy.Odswiez();
-                    MessageBox.Show("Pobieram listę buildów – spróbuj za chwilę (potrzebny internet).", "Trener Ustawki");
+                    MessageBox.Show(J.T("Pobieram listę buildów – spróbuj za chwilę (potrzebny internet).", "Downloading the build list – try again in a moment (internet needed)."), "Trener Ustawki");
                     return;
                 }
                 Directory.CreateDirectory(Pliki.Folder);
@@ -1167,7 +1232,7 @@ namespace TrenerUstawki
                                                       Foreground = new SolidColorBrush(Color.FromRgb(232, 192, 74)),
                                                       Background = Styl.TloKafelka };
                     var panel = new StackPanel();
-                    panel.Children.Add(new TextBlock { Text = "AKTUALIZACJA TRENERA USTAWKI", Foreground = Zloty, FontFamily = Styl.Tytulowa, FontWeight = FontWeights.Bold, FontSize = 20, Margin = new Thickness(0, 0, 0, 12) });
+                    panel.Children.Add(new TextBlock { Text = J.T("AKTUALIZACJA TRENERA USTAWKI", "UPDATING TRENER USTAWKI"), Foreground = Zloty, FontFamily = Styl.Tytulowa, FontWeight = FontWeights.Bold, FontSize = 20, Margin = new Thickness(0, 0, 0, 12) });
                     panel.Children.Add(_tekstPostepu);
                     panel.Children.Add(_pasekPostepu);
                     _oknoPostepu = new Window
@@ -1209,14 +1274,14 @@ namespace TrenerUstawki
             int nowa = Aktualizacje.DostepnaWersja;
             if (_ikonaAktualizacja != null)
                 _ikonaAktualizacja.Text = nowa > Aktualizacje.Wersja
-                    ? "Zaktualizuj teraz do wersji " + nowa + " (restart Trenera)"
-                    : "Sprawdź aktualizacje (wersja " + Aktualizacje.Wersja + ")";
+                    ? J.T("Zaktualizuj teraz do wersji ", "Update now to version ") + nowa + J.T(" (restart Trenera)", " (restarts Trener)")
+                    : J.T("Sprawdź aktualizacje (wersja ", "Check for updates (version ") + Aktualizacje.Wersja + ")";
             if (nowa > Aktualizacje.Wersja && nowa != _powiadomionoOWersji && _ikona != null)
             {
                 _powiadomionoOWersji = nowa;
-                _ikona.ShowBalloonTip(10000, "Nowa wersja Trenera Ustawki (" + nowa + ")",
-                    "Kliknij tutaj, żeby zaktualizować teraz - Trener zrestartuje się za kilka sekund. " +
-                    "Możesz też poczekać: zainstaluje się sam po tej grze (w menu, w kolejce albo przy wyborze bohatera).",
+                _ikona.ShowBalloonTip(10000, J.T("Nowa wersja Trenera Ustawki (", "New Trener Ustawki version (") + nowa + ")",
+                    J.T("Kliknij tutaj, żeby zaktualizować teraz - Trener zrestartuje się za kilka sekund. ", "Click here to update now – Trener will restart in a few seconds. ") +
+                    J.T("Możesz też poczekać: zainstaluje się sam po tej grze (w menu, w kolejce albo przy wyborze bohatera).", "Or wait: it installs itself after this game (in the menu, in queue or at hero pick)."),
                     System.Windows.Forms.ToolTipIcon.Info);
                 _ostatniWidok = null;
             }
@@ -1250,7 +1315,7 @@ namespace TrenerUstawki
             }
 
             var nowe = new List<Tuple<string, Brush, bool>>();
-            nowe.Add(L("TRENER USTAWKI  -  wybór bohatera", Zloty, true));
+            nowe.Add(L(J.T("TRENER USTAWKI  -  wybór bohatera", "TRENER USTAWKI  -  hero pick"), Zloty, true));
             List<WpisHistorii> historia;
             try { historia = Historia.Wczytaj(); }
             catch (Exception) { historia = new List<WpisHistorii>(); }
@@ -1261,7 +1326,7 @@ namespace TrenerUstawki
                 .ToList();
 
             if (!Bohaterowie.MamDane)
-                nowe.Add(L("Pobieram statystyki bohaterów... (potrzebny internet)", Szary, false));
+                nowe.Add(L(J.T("Pobieram statystyki bohaterów... (potrzebny internet)", "Downloading hero statistics... (internet needed)"), Szary, false));
 
             int nr = 0;
             foreach (var o in opcje)
@@ -1270,28 +1335,28 @@ namespace TrenerUstawki
                 nowe.Add(L("", Bialy, false));
                 if (o.Stat == null)
                 {
-                    nowe.Add(L(nr + ". " + o.Nazwa + "  -  brak danych", Bialy, true));
+                    nowe.Add(L(nr + ". " + o.Nazwa + J.T("  -  brak danych", "  -  no data"), Bialy, true));
                 }
                 else
                 {
                     Brush kolor = nr == 1 ? Zielony : o.Stat.SrednieMiejsce <= (s.Duo ? 2.3 : 4.2) ? Bialy : Pomaranczowy;
-                    nowe.Add(L(nr + ". " + o.Nazwa + "  -  śr. miejsce " +
+                    nowe.Add(L(nr + ". " + o.Nazwa + J.T("  -  śr. miejsce ", "  -  avg. place ") +
                                o.Stat.SrednieMiejsce.ToString("0.00", CultureInfo.GetCultureInfo("pl-PL")), kolor, true));
                     var lepsze = o.Stat.WplywPlemion.Where(k => k.Value < 0).OrderBy(k => k.Value).Take(3).Select(k => k.Key).ToList();
                     var gorsze = o.Stat.WplywPlemion.Where(k => k.Value >= 0.03).OrderByDescending(k => k.Value).Take(2).Select(k => k.Key).ToList();
                     if (lepsze.Count > 0)
-                        nowe.Add(L("    najlepiej z: " + Plemiona(lepsze), Bialy, false));
+                        nowe.Add(L(J.T("    najlepiej z: ", "    best with: ") + Plemiona(lepsze), Bialy, false));
                     if (gorsze.Count > 0)
-                        nowe.Add(L("    słabiej z: " + Plemiona(gorsze), Szary, false));
+                        nowe.Add(L(J.T("    słabiej z: ", "    weaker with: ") + Plemiona(gorsze), Szary, false));
                 }
                 var moje = historia.Where(h => h.Tryb == (s.Duo ? "duo" : "solo") && string.Equals(h.Bohater, o.Nazwa, StringComparison.OrdinalIgnoreCase)).ToList();
                 if (moje.Count > 0)
-                    nowe.Add(L("    Twoje gry: " + moje.Count + ", śr. miejsce " +
+                    nowe.Add(L(J.T("    Twoje gry: ", "    Your games: ") + moje.Count + J.T(", śr. miejsce ", ", avg. place ") +
                                moje.Average(h => h.Miejsce).ToString("0.0", CultureInfo.GetCultureInfo("pl-PL")), Niebieski, false));
             }
 
             nowe.Add(L("", Bialy, false));
-            nowe.Add(L("Porównaj plemiona z banerem gry. Dane: Firestone" + (s.Duo ? " (duo)" : "") + ", ostatni patch" +
+            nowe.Add(L(J.T("Porównaj plemiona z banerem gry. Dane: Firestone", "Compare tribes with the game banner. Data: Firestone") + (s.Duo ? " (duo)" : "") + J.T(", ostatni patch", ", last patch") +
                        (Bohaterowie.Aktualnosc != null ? " (" + Bohaterowie.Aktualnosc + ")" : "") + ".", Szary, false));
 
             _kluczOpcji = klucz;
@@ -1312,8 +1377,8 @@ namespace TrenerUstawki
 
         private static string Stronnicy(int n)
         {
-            if (n == 1) return "1 stronnika";
-            return n + " stronników";
+            if (n == 1) return J.T("1 stronnika", "1 minion");
+            return n + J.T(" stronników", " minions");
         }
 
         private string RadaPoziomu(StanGry s, int poziom, out Brush kolor)
@@ -1321,7 +1386,7 @@ namespace TrenerUstawki
             int niskie = _notatki.ProgNiskiegoZycia;
             int wysokie = _notatki.ProgWysokiegoZycia;
             int plan = PlanNaKoniecTury(s.Tura);
-            string planTekst = "Plan: poziom " + plan + " do końca tej tury.";
+            string planTekst = J.T("Plan: poziom ", "Plan: tier ") + plan + J.T(" do końca tej tury.", " by the end of this turn.");
 
             // Informacja o koszcie ulepszenia (tylko w karczmie, gdy znamy koszt i zloto)
             string kosztTekst = null;
@@ -1334,8 +1399,8 @@ namespace TrenerUstawki
                     stac = true;
                     int reszta = s.Zloto - koszt;
                     int kupisz = reszta / _notatki.KosztStronnika;
-                    kosztTekst = "Po ulepszeniu zostanie " + reszta + " zł"
-                                 + (kupisz > 0 ? " = " + Stronnicy(kupisz) + "." : " (bez zakupów).");
+                    kosztTekst = J.T("Po ulepszeniu zostanie ", "After upgrading you keep ") + reszta + " zł"
+                                 + (kupisz > 0 ? " = " + Stronnicy(kupisz) + "." : J.T(" (bez zakupów).", " (no buys)."));
                 }
             }
 
@@ -1343,33 +1408,33 @@ namespace TrenerUstawki
             if (poziom >= 6)
             {
                 kolor = Zielony;
-                rada = "Masz maksymalny poziom. Wzmacniaj planszę.";
+                rada = J.T("Masz maksymalny poziom. Wzmacniaj planszę.", "You are at max tier. Strengthen your board.");
             }
             else if (s.ZnamZycie && s.Zycie <= niskie)
             {
                 kolor = Czerwony;
-                rada = planTekst + "\nMało życia (" + s.Zycie + "): najpierw wzmocnij planszę.\nPodnoś poziom tylko, jeśli od razu da to silniejszą planszę.";
+                rada = planTekst + J.T("\nMało życia (", "\nLow health (") + s.Zycie + J.T("): najpierw wzmocnij planszę.\nPodnoś poziom tylko, jeśli od razu da to silniejszą planszę.", "): strengthen your board first.\nLevel up only if it gives a stronger board right away.");
             }
             else if (poziom > plan)
             {
                 kolor = Zielony;
-                rada = planTekst + "\nJesteś przed planem – odświeżaj i wzmacniaj planszę.";
+                rada = planTekst + J.T("\nJesteś przed planem – odświeżaj i wzmacniaj planszę.", "\nYou are ahead of plan – roll and strengthen your board.");
             }
             else if (poziom == plan)
             {
                 kolor = Zielony;
-                rada = planTekst + "\nJesteś zgodnie z planem.";
+                rada = planTekst + J.T("\nJesteś zgodnie z planem.", "\nYou are on plan.");
                 if (s.ZnamZycie && s.Zycie >= wysokie)
-                    rada += "\nDużo życia – możesz rozważyć szybszy poziom.";
+                    rada += J.T("\nDużo życia – możesz rozważyć szybszy poziom.", "\nHigh health – you can consider leveling faster.");
             }
             else
             {
                 kolor = Pomaranczowy;
                 int roznica = plan - poziom;
-                rada = planTekst + "\nJesteś " + roznica + (roznica == 1 ? " poziom" : " poziomy") + " za planem";
-                rada += stac ? " – stać cię na ulepszenie, podnieś w tej turze." : " – rozważ podniesienie w tej turze.";
+                rada = planTekst + J.T("\nJesteś ", "\nYou are ") + roznica + (roznica == 1 ? J.T(" poziom", " tier") : J.T(" poziomy", " tiers")) + J.T(" za planem", " behind plan");
+                rada += stac ? J.T(" – stać cię na ulepszenie, podnieś w tej turze.", " – you can afford it, level up this turn.") : J.T(" – rozważ podniesienie w tej turze.", " – consider leveling this turn.");
                 if (s.ZnamZycie && s.Zycie < wysokie)
-                    rada += "\nŻycia średnio: podnoś, jeśli plansza wygrywa walki.";
+                    rada += J.T("\nŻycia średnio: podnoś, jeśli plansza wygrywa walki.", "\nMedium health: level up if your board wins fights.");
             }
 
             if (kosztTekst != null)
@@ -1381,19 +1446,19 @@ namespace TrenerUstawki
         {
             switch (plemie)
             {
-                case "BEAST": return "Bestie";
-                case "DEMON": return "Demony";
-                case "DRAGON": return "Smoki";
-                case "ELEMENTAL": return "Żywiołaki";
-                case "MECH": return "Mechy";
-                case "MURLOC": return "Murloki";
-                case "NAGA": return "Nagi";
-                case "PIRATE": return "Piraci";
-                case "QUILBOAR": return "Kolczozwierze";
-                case "UNDEAD": return "Nieumarli";
-                case "ABERRATION": return "Aberracje";
+                case "BEAST": return J.T("Bestie", "Beasts");
+                case "DEMON": return J.T("Demony", "Demons");
+                case "DRAGON": return J.T("Smoki", "Dragons");
+                case "ELEMENTAL": return J.T("Żywiołaki", "Elementals");
+                case "MECH": return J.T("Mechy", "Mechs");
+                case "MURLOC": return J.T("Murloki", "Murlocs");
+                case "NAGA": return J.T("Nagi", "Nagas");
+                case "PIRATE": return J.T("Piraci", "Pirates");
+                case "QUILBOAR": return J.T("Kolczozwierze", "Quilboar");
+                case "UNDEAD": return J.T("Nieumarli", "Undead");
+                case "ABERRATION": return J.T("Aberracje", "Aberrations");
                 case "":
-                case null: return "mieszana";
+                case null: return J.T("mieszana", "mixed");
                 default: return plemie.Substring(0, 1) + plemie.Substring(1).ToLowerInvariant();
             }
         }
@@ -1406,12 +1471,12 @@ namespace TrenerUstawki
             {
                 var menu = new System.Windows.Forms.ContextMenuStrip();
 
-                var pokaz = new System.Windows.Forms.ToolStripMenuItem("Pokaż okienko Trenera");
+                var pokaz = new System.Windows.Forms.ToolStripMenuItem(J.T("Pokaż okienko Trenera", "Show Trener window"));
                 pokaz.Font = new System.Drawing.Font(pokaz.Font, System.Drawing.FontStyle.Bold);
                 pokaz.Click += delegate { PokazNaChwile(); };
                 menu.Items.Add(pokaz);
 
-                _ikonaZawsze = new System.Windows.Forms.ToolStripMenuItem("Zawsze widoczne (też poza grą)");
+                _ikonaZawsze = new System.Windows.Forms.ToolStripMenuItem(J.T("Zawsze widoczne (też poza grą)", "Always visible (also outside games)"));
                 _ikonaZawsze.Click += delegate
                 {
                     _zawszeZMenu = !_zawszeZMenu;
@@ -1421,20 +1486,20 @@ namespace TrenerUstawki
                 menu.Items.Add(_ikonaZawsze);
 
                 menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-                var notatki = new System.Windows.Forms.ToolStripMenuItem("Otwórz notatki");
+                var notatki = new System.Windows.Forms.ToolStripMenuItem(J.T("Otwórz notatki", "Open notes"));
                 notatki.Click += delegate { OtworzNotatki(); };
                 menu.Items.Add(notatki);
-                var stat = new System.Windows.Forms.ToolStripMenuItem("Statystyki moich gier");
+                var stat = new System.Windows.Forms.ToolStripMenuItem(J.T("Statystyki moich gier", "My game statistics"));
                 stat.Click += delegate { PokazStatystyki(); };
                 menu.Items.Add(stat);
-                var poradnik = new System.Windows.Forms.ToolStripMenuItem("Poradnik buildów");
+                var poradnik = new System.Windows.Forms.ToolStripMenuItem(J.T("Poradnik buildów", "Build guide"));
                 poradnik.Click += delegate { PokazPoradnik(); };
                 menu.Items.Add(poradnik);
-                var zmiany = new System.Windows.Forms.ToolStripMenuItem("Co nowego (wersja " + Aktualizacje.Wersja + ")");
+                var zmiany = new System.Windows.Forms.ToolStripMenuItem(J.T("Co nowego (wersja ", "What's new (version ") + Aktualizacje.Wersja + ")");
                 zmiany.Click += delegate { PokazZmiany(); };
                 menu.Items.Add(zmiany);
 
-                _ikonaAutostart = new System.Windows.Forms.ToolStripMenuItem("Uruchamiaj z Windows");
+                _ikonaAutostart = new System.Windows.Forms.ToolStripMenuItem(J.T("Uruchamiaj z Windows", "Start with Windows"));
                 _ikonaAutostart.Click += delegate
                 {
                     Autostart.Ustaw(!Autostart.Wlaczony);
@@ -1442,35 +1507,54 @@ namespace TrenerUstawki
                 };
                 menu.Items.Add(_ikonaAutostart);
 
-                var strz = new System.Windows.Forms.ToolStripMenuItem("Ustaw strzałkę ulepszenia");
+                var strz = new System.Windows.Forms.ToolStripMenuItem(J.T("Ustaw strzałkę ulepszenia", "Calibrate the upgrade arrow"));
                 strz.Click += delegate { _strzalka.ZacznijKalibracje(); };
                 menu.Items.Add(strz);
-                _ikonaBlokada = new System.Windows.Forms.ToolStripMenuItem("Zablokuj okienka (nie da się ich przesunąć)") { Checked = Uklad.Zablokowane };
+                _ikonaBlokada = new System.Windows.Forms.ToolStripMenuItem(J.T("Zablokuj okienka (nie da się ich przesunąć)", "Lock windows (cannot be moved)")) { Checked = Uklad.Zablokowane };
                 _ikonaBlokada.Click += delegate { Dispatcher.BeginInvoke(new Action(() => Uklad.UstawBlokade(!Uklad.Zablokowane))); };
                 menu.Items.Add(_ikonaBlokada);
-                var uklad = new System.Windows.Forms.ToolStripMenuItem("Przywróć domyślny układ okienek");
+                var licencja = new System.Windows.Forms.ToolStripMenuItem(J.T("Pełna wersja / wpisz kod…", "Full version / enter code…"));
+                licencja.Click += delegate { Dispatcher.BeginInvoke(new Action(Licencja.PokazOkno)); };
+                menu.Items.Add(licencja);
+                if (Opinie.Wlaczone)
+                {
+                    var opinia = new System.Windows.Forms.ToolStripMenuItem(J.T("Wyślij opinię…", "Send feedback…"));
+                    opinia.Click += delegate { Dispatcher.BeginInvoke(new Action(Opinie.PokazOkno)); };
+                    menu.Items.Add(opinia);
+                }
+                var jezyk = new System.Windows.Forms.ToolStripMenuItem(J.EN ? "Język: polski" : "Language: English");
+                jezyk.Click += delegate
+                {
+                    J.Ustaw(!J.EN);
+                    jezyk.Text = J.EN ? "Język: polski" : "Language: English";
+                    MessageBox.Show(J.T("Język zmieniony. Uruchom Trenera ponownie, żeby zmienić wszystkie napisy (menu ikony też).",
+                                        "Language changed. Restart Trener to switch all texts (including this menu)."), "Trener Ustawki");
+                    _ostatniWidok = null;
+                };
+                menu.Items.Add(jezyk);
+                var uklad = new System.Windows.Forms.ToolStripMenuItem(J.T("Przywróć domyślny układ okienek", "Restore default window layout"));
                 uklad.Click += delegate { Dispatcher.BeginInvoke(new Action(Uklad.Przywroc)); };
                 menu.Items.Add(uklad);
 
-                _ikonaAktualizacja = new System.Windows.Forms.ToolStripMenuItem("Sprawdź aktualizacje (wersja " + Aktualizacje.Wersja + ")");
+                _ikonaAktualizacja = new System.Windows.Forms.ToolStripMenuItem(J.T("Sprawdź aktualizacje (wersja ", "Check for updates (version ") + Aktualizacje.Wersja + ")");
                 _ikonaAktualizacja.Enabled = Aktualizacje.Wlaczone;
                 _ikonaAktualizacja.Click += delegate
                 {
                     Aktualizacje.Sprawdz(true);
                     _ikonaAktualizacja.Text = Aktualizacje.DostepnaWersja > Aktualizacje.Wersja
-                        ? "Instaluję wersję " + Aktualizacje.DostepnaWersja + "..." : "Sprawdzam...";
+                        ? J.T("Instaluję wersję ", "Installing version ") + Aktualizacje.DostepnaWersja + "..." : "Sprawdzam...";
                 };
                 menu.Items.Add(_ikonaAktualizacja);
 
                 menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-                var instalator = new System.Windows.Forms.ToolStripMenuItem("Zapisz instalator na pulpicie (dla znajomych)");
+                var instalator = new System.Windows.Forms.ToolStripMenuItem(J.T("Zapisz instalator na pulpicie (dla znajomych)", "Save installer to desktop (for friends)"));
                 instalator.Click += delegate { Dispatcher.BeginInvoke(new Action(Instalator.ZapiszInstalatorNaPulpicie)); };
                 menu.Items.Add(instalator);
-                var odinstaluj = new System.Windows.Forms.ToolStripMenuItem("Odinstaluj Trenera…");
+                var odinstaluj = new System.Windows.Forms.ToolStripMenuItem(J.T("Odinstaluj Trenera…", "Uninstall Trener…"));
                 odinstaluj.Click += delegate { Dispatcher.BeginInvoke(new Action(() => { if (Instalator.Odinstaluj()) Close(); })); };
                 menu.Items.Add(odinstaluj);
 
-                var zamknij = new System.Windows.Forms.ToolStripMenuItem("Zamknij Trenera");
+                var zamknij = new System.Windows.Forms.ToolStripMenuItem(J.T("Zamknij Trenera", "Close Trener"));
                 zamknij.Click += delegate { Close(); };
                 menu.Items.Add(zamknij);
 
@@ -1484,7 +1568,7 @@ namespace TrenerUstawki
                 _ikona = new System.Windows.Forms.NotifyIcon
                 {
                     Icon = IkonaProgramu(),
-                    Text = "Trener Ustawki (prawy klik: menu)",
+                    Text = J.T("Trener Ustawki (prawy klik: menu)", "Trener Ustawki (right-click: menu)"),
                     ContextMenuStrip = menu,
                     Visible = true
                 };
@@ -1499,18 +1583,18 @@ namespace TrenerUstawki
                 bool logi = LogiHearthstone.Wlacz();
                 if (logi)
                     _ikona.ShowBalloonTip(8000, "Trener Ustawki",
-                        "Włączyłem zapis logu gry w Hearthstone. Jeśli gra jest włączona, uruchom ją ponownie.",
+                        J.T("Włączyłem zapis logu gry w Hearthstone. Jeśli gra jest włączona, uruchom ją ponownie.", "I enabled Hearthstone game logging. If the game is running, restart it."),
                         System.Windows.Forms.ToolTipIcon.Info);
                 else if (_zaktualizowano)
                 {
-                    string opis = "Co nowego: " + string.Join(" ", Aktualizacje.CoNowego);
+                    string opis = J.T("Co nowego: ", "What's new: ") + string.Join(" ", Aktualizacje.CoNowego);
                     if (opis.Length > 250) opis = opis.Substring(0, 247) + "...";
-                    _ikona.ShowBalloonTip(10000, "Zaktualizowano pomyślnie do wersji " + Aktualizacje.Wersja, opis,
+                    _ikona.ShowBalloonTip(10000, J.T("Zaktualizowano pomyślnie do wersji ", "Successfully updated to version ") + Aktualizacje.Wersja, opis,
                         System.Windows.Forms.ToolTipIcon.Info);
                 }
                 else if (!_autostart)
-                    _ikona.ShowBalloonTip(4000, "Trener Ustawki działa",
-                        "Ikona Trenera jest tutaj, przy zegarze. Prawy klik: menu i zamykanie.",
+                    _ikona.ShowBalloonTip(4000, J.T("Trener Ustawki działa", "Trener Ustawki is running"),
+                        J.T("Ikona Trenera jest tutaj, przy zegarze. Prawy klik: menu i zamykanie.", "Trener's icon is here, next to the clock. Right-click: menu and exit."),
                         System.Windows.Forms.ToolTipIcon.Info);
             }
             catch (Exception ex)
@@ -1579,9 +1663,7 @@ namespace TrenerUstawki
                 var gry = Historia.Wczytaj();
                 if (gry.Count == 0)
                 {
-                    MessageBox.Show("Nie ma jeszcze zapisanych gier.\n\nTrener zapisuje każdą skończoną grę w Ustawce. " +
-                                    "Przy pierwszym uruchomieniu wczytuje też gry ze starszych logów Hearthstone – " +
-                                    "to może potrwać kilka minut.", "Trener Ustawki");
+                    MessageBox.Show(J.T("Nie ma jeszcze zapisanych gier.\n\nTrener zapisuje każdą skończoną grę w Ustawce. Przy pierwszym uruchomieniu wczytuje też gry ze starszych logów Hearthstone – to może potrwać kilka minut.", "No saved games yet.\n\nTrener saves every finished Battlegrounds game. On first start it also reads games from older Hearthstone logs – this may take a few minutes."), "Trener Ustawki");
                     return;
                 }
                 Directory.CreateDirectory(Pliki.Folder);
@@ -1601,7 +1683,7 @@ namespace TrenerUstawki
             catch (Exception ex)
             {
                 Pliki.Loguj("Statystyki: " + ex);
-                MessageBox.Show("Nie udało się przygotować statystyk: " + ex.Message, "Trener Ustawki");
+                MessageBox.Show(J.T("Nie udało się przygotować statystyk: ", "Could not prepare statistics: ") + ex.Message, "Trener Ustawki");
             }
         }
 

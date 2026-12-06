@@ -71,7 +71,7 @@ namespace TrenerUstawki
             {
                 ((Action)klodka.Tag)();
                 pasek.Cursor = Uklad.Zablokowane ? Cursors.Arrow : Cursors.SizeAll;
-                pasek.ToolTip = Uklad.Zablokowane ? null : "Przeciągnij, żeby przesunąć";
+                pasek.ToolTip = Uklad.Zablokowane ? null : J.T("Przeciągnij, żeby przesunąć", "Drag to move");
             };
             blokada();
             Uklad.ZmianaBlokady += delegate { blokada(); };
@@ -177,7 +177,7 @@ namespace TrenerUstawki
                 {
                     var akcja = w.Klik;
                     tb.Cursor = Cursors.Hand;
-                    if (w.KartaId == null) tb.ToolTip = "Kliknij";
+                    if (w.KartaId == null) tb.ToolTip = J.T("Kliknij", "Click");
                     var tekst = tb as TextBlock;
                     if (tekst != null)
                     {
@@ -319,7 +319,7 @@ namespace TrenerUstawki
                     CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 1, 5, 1),
                     Child = new TextBlock
                     {
-                        Text = wKarczmie ? "KARCZMA" : para ? "×2 szukaj 3." : "✓ masz", FontSize = 10, FontFamily = Styl.Tekstowa, FontWeight = FontWeights.Bold,
+                        Text = wKarczmie ? J.T("KARCZMA", "TAVERN") : para ? J.T("×2 szukaj 3.", "×2 find 3rd") : J.T("✓ masz", "✓ owned"), FontSize = 10, FontFamily = Styl.Tekstowa, FontWeight = FontWeights.Bold,
                         Foreground = wKarczmie || para ? Brushes.Black : Zielony
                     }
                 });

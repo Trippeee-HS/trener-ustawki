@@ -141,7 +141,7 @@ namespace TrenerUstawki
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Child = new TextBlock
                     {
-                        Text = kluczowa ? "kluczowa" : "do buildu",
+                        Text = kluczowa ? J.T("kluczowa", "core") : J.T("do buildu", "for build"),
                         Foreground = kolor,
                         FontFamily = Styl.Tekstowa,
                         FontWeight = FontWeights.SemiBold,

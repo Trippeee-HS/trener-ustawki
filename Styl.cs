@@ -92,7 +92,7 @@ namespace TrenerUstawki
             {
                 k.Text = Uklad.Zablokowane ? "\uE72E" : "\uE785";
                 k.Foreground = Uklad.Zablokowane ? Zloty : Szary;
-                k.ToolTip = Uklad.Zablokowane ? "Okienka zablokowane – kliknij, żeby odblokować" : "Kliknij, żeby zablokować okienka w miejscu";
+                k.ToolTip = Uklad.Zablokowane ? J.T("Okienka zablokowane – kliknij, żeby odblokować", "Windows locked – click to unlock") : J.T("Kliknij, żeby zablokować okienka w miejscu", "Click to lock windows in place");
             };
             odswiez();
             k.Tag = odswiez;
@@ -138,9 +138,9 @@ namespace TrenerUstawki
             napisy.ColumnDefinitions.Add(new ColumnDefinition());
             napisy.ColumnDefinitions.Add(new ColumnDefinition());
             napisy.ColumnDefinitions.Add(new ColumnDefinition());
-            napisy.Children.Add(Liczba("Wygrana", w, Zielony, 0, HorizontalAlignment.Left));
-            napisy.Children.Add(Liczba("Remis", t, Szary, 1, HorizontalAlignment.Center));
-            napisy.Children.Add(Liczba("Porażka", l, Czerwony, 2, HorizontalAlignment.Right));
+            napisy.Children.Add(Liczba(J.T("Wygrana", "Win"), w, Zielony, 0, HorizontalAlignment.Left));
+            napisy.Children.Add(Liczba(J.T("Remis", "Tie"), t, Szary, 1, HorizontalAlignment.Center));
+            napisy.Children.Add(Liczba(J.T("Porażka", "Loss"), l, Czerwony, 2, HorizontalAlignment.Right));
             sp.Children.Add(napisy);
 
             var pasek = new Grid { Height = 8, Margin = new Thickness(0, 4, 0, 0) };

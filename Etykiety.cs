@@ -115,17 +115,17 @@ namespace TrenerUstawki
                 var panel = new StackPanel();
                 if (s == null)
                 {
-                    panel.Children.Add(Tekst(Bohaterowie.MamDane ? "brak danych" : "pobieram statystyki...", Szary, czcionka, false));
+                    panel.Children.Add(Tekst(Bohaterowie.MamDane ? J.T("brak danych", "no data") : J.T("pobieram statystyki...", "loading stats..."), Szary, czcionka, false));
                 }
                 else
                 {
                     int miejsce = kolejnosc.IndexOf(i) + 1;
                     Brush kolor = miejsce == 1 ? Zielony : s.SrednieMiejsce <= (Bohaterowie.TrybDuo ? 2.3 : 4.2) ? Bialy : Pomaranczowy;
-                    panel.Children.Add(Tekst("#" + miejsce + "   śr. miejsce " + s.SrednieMiejsce.ToString("0.00", pl), kolor, czcionka * 1.15, true));
+                    panel.Children.Add(Tekst("#" + miejsce + J.T("   śr. miejsce ", "   avg. place ") + s.SrednieMiejsce.ToString("0.00", pl), kolor, czcionka * 1.15, true));
                     var lepsze = s.WplywPlemion.Where(k => k.Value < 0).OrderBy(k => k.Value).Take(3)
                                   .Select(k => OknoTrenera.Nazwa(k.Key)).ToArray();
                     if (lepsze.Length > 0)
-                        panel.Children.Add(Tekst("najlepiej: " + string.Join(", ", lepsze), Bialy, czcionka, false));
+                        panel.Children.Add(Tekst(J.T("najlepiej: ", "best: ") + string.Join(", ", lepsze), Bialy, czcionka, false));
                 }
 
                 var ramka = new Border

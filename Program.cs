@@ -36,7 +36,7 @@ namespace TrenerUstawki
                 {
                     // Przy autostarcie nie pokazuj komunikatu
                     if (!args.Contains("/autostart"))
-                        MessageBox.Show("Trener Ustawki już działa.\nPokaże się, gdy Hearthstone będzie na wierzchu.\nIkona Trenera jest przy zegarze.", "Trener Ustawki");
+                        MessageBox.Show(J.T("Trener Ustawki już działa.\nPokaże się, gdy Hearthstone będzie na wierzchu.\nIkona Trenera jest przy zegarze.", "Trener Ustawki is already running.\nIt shows up when Hearthstone is in front.\nIts icon is next to the clock."), "Trener Ustawki");
                     return;
                 }
                 var app = new Application();
@@ -520,7 +520,7 @@ namespace TrenerUstawki
             catch (Exception ex)
             {
                 Pliki.Loguj("Autostart: " + ex.Message);
-                MessageBox.Show("Nie udało się zmienić autostartu: " + ex.Message, "Trener Ustawki");
+                MessageBox.Show(J.T("Nie udało się zmienić autostartu: ", "Could not change autostart: ") + ex.Message, "Trener Ustawki");
             }
         }
     }
@@ -600,9 +600,9 @@ namespace TrenerUstawki
                         FolderLogow = folderLogow;
                         string najnowszy = folderLogow != null ? NajnowszyPowerLog(folderLogow) : null;
                         if (folderLogow == null)
-                            Komunikat = "Nie znaleziono folderu logów Hearthstone.\nWpisz go w notatkach: folder_logow = ...";
+                            Komunikat = J.T("Nie znaleziono folderu logów Hearthstone.\nWpisz go w notatkach: folder_logow = ...", "Hearthstone log folder not found.\nSet it in notes: folder_logow = ...");
                         else if (najnowszy == null)
-                            Komunikat = "Czekam na Hearthstone...";
+                            Komunikat = J.T("Czekam na Hearthstone...", "Waiting for Hearthstone...");
                         else
                             Komunikat = null;
 

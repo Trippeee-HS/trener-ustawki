@@ -196,8 +196,10 @@ namespace TrenerUstawki
             get
             {
                 string pl;
-                if (Buildy.PolskieNazwy.TryGetValue(Id, out pl))
+                if (!J.EN && Buildy.PolskieNazwy.TryGetValue(Id, out pl))
                     return pl;
+                if (J.EN && !string.IsNullOrEmpty(NazwaAng))
+                    return NazwaAng.Replace("_", " ");
                 return (Plemie != null ? OknoTrenera.Nazwa(Plemie) + " – " : "") + NazwaAng.Replace("_", " ");
             }
         }
@@ -208,9 +210,9 @@ namespace TrenerUstawki
             {
                 switch (Trudnosc)
                 {
-                    case "Easy": return "łatwy";
-                    case "Medium": return "średni";
-                    case "Hard": return "trudny";
+                    case "Easy": return J.T("łatwy", "easy");
+                    case "Medium": return J.T("średni", "medium");
+                    case "Hard": return J.T("trudny", "hard");
                     default: return Trudnosc ?? "";
                 }
             }

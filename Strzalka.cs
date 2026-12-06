@@ -173,7 +173,7 @@ namespace TrenerUstawki
         public void ZacznijKalibracje()
         {
             _kalibracja = true;
-            _podpis.Text = "Przeciągnij strzałkę tak, żeby czubek wskazywał przycisk ulepszenia karczmy.\nPotem kliknij na niej PRAWYM przyciskiem, żeby zapisać.";
+            _podpis.Text = J.T("Przeciągnij strzałkę tak, żeby czubek wskazywał przycisk ulepszenia karczmy.\nPotem kliknij na niej PRAWYM przyciskiem, żeby zapisać.", "Drag the arrow so its tip points at the tavern upgrade button.\nThen RIGHT-click it to save.");
             _podpis.Visibility = Visibility.Visible;
             Rect gra;
             bool jestGra = ObszarGry(this, out gra);
@@ -200,7 +200,7 @@ namespace TrenerUstawki
             }
             else if (zapisz)
             {
-                MessageBox.Show("Nie widzę okna Hearthstone. Włącz grę i ustaw strzałkę jeszcze raz.", "Trener Ustawki");
+                MessageBox.Show(J.T("Nie widzę okna Hearthstone. Włącz grę i ustaw strzałkę jeszcze raz.", "I can't see the Hearthstone window. Start the game and calibrate the arrow again."), "Trener Ustawki");
             }
             _kalibracja = false;
             _podpis.Visibility = Visibility.Collapsed;

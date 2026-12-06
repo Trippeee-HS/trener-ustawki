@@ -1,4 +1,4 @@
-32
+33
 Walki.cs
 Znaczniki.cs
 Symulator.cs
@@ -13,6 +13,9 @@ Bohaterowie.cs
 Strzalka.cs
 Aktualizacje.cs
 Styl.cs
+Powitanie.cs
+Opinie.cs
+Licencja.cs
 Instalator.cs
 Podglad.cs
 Oceny.cs

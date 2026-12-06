@@ -64,13 +64,20 @@ namespace TrenerUstawki
                     return true;
                 }
 
-                var odp = MessageBox.Show(
+                var odp = MessageBox.Show(J.T(
                     "Zainstalować Trenera Ustawki?\n\n" +
                     "• Program trafi do: " + FolderProgramu + "\n" +
                     "• Na pulpicie pojawi się skrót, a Trener będzie się uruchamiał razem z Windows\n" +
-                    "• Nowe wersje instalują się same\n\n" +
+                    "• Nowe wersje instalują się same\n" +
+                    "• Pierwsze " + Licencja.DarmoweGry + " Ustawki za darmo, potem pełna wersja " + Licencja.Cena + " jednorazowo\n\n" +
                     "Trener czyta tylko log Hearthstone'a (włączy jego zapis) i pokazuje podpowiedzi nad grą.",
-                    "Trener Ustawki – instalacja", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                    "Install Trener Ustawki?\n\n" +
+                    "• It goes to: " + FolderProgramu + "\n" +
+                    "• A desktop shortcut is added and Trener starts with Windows\n" +
+                    "• New versions install automatically\n" +
+                    "• First " + Licencja.DarmoweGry + " Battlegrounds games free, then the full version is " + Licencja.Cena + " one-time\n\n" +
+                    "Trener only reads the Hearthstone log (it enables logging) and shows tips over the game."),
+                    J.T("Trener Ustawki – instalacja", "Trener Ustawki – setup"), MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (odp != MessageBoxResult.Yes)
                     return true;
 
@@ -81,12 +88,17 @@ namespace TrenerUstawki
                 UtworzSkrot(SkrotAutostart, "/autostart");
                 bool logi = LogiHearthstone.Wlacz();
 
-                MessageBox.Show(
+                MessageBox.Show(J.T(
                     "Gotowe! Trener Ustawki jest zainstalowany.\n\n" +
                     "• Skrót „Trener Ustawki” jest na pulpicie, a ikona Trenera przy zegarze\n" +
                     "• Okienka pojawią się, gdy włączysz grę w Ustawce\n" +
                     (logi ? "• Jeśli Hearthstone jest teraz włączony, uruchom go ponownie (żeby zaczął zapisywać log)\n" : "") +
                     "\nTen plik instalatora możesz już usunąć.",
+                    "Done! Trener Ustawki is installed.\n\n" +
+                    "• The “Trener Ustawki” shortcut is on your desktop and its icon is next to the clock\n" +
+                    "• Its windows appear when you start a Battlegrounds game\n" +
+                    (logi ? "• If Hearthstone is running now, restart it (so it starts writing the log)\n" : "") +
+                    "\nYou can delete this installer file now."),
                     "Trener Ustawki", MessageBoxButton.OK, MessageBoxImage.Information);
 
                 Process.Start(new ProcessStartInfo(ExeProgramu) { WorkingDirectory = FolderProgramu });
@@ -95,7 +107,7 @@ namespace TrenerUstawki
             catch (Exception ex)
             {
                 Pliki.Loguj("Instalacja: " + ex);
-                MessageBox.Show("Nie udało się zainstalować Trenera: " + ex.Message, "Trener Ustawki", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(J.T("Nie udało się zainstalować Trenera: ", "Could not install Trener: ") + ex.Message, "Trener Ustawki", MessageBoxButton.OK, MessageBoxImage.Error);
                 return true;
             }
         }
@@ -147,27 +159,31 @@ namespace TrenerUstawki
             {
                 string cel = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Trener Ustawki - instalator.exe");
                 File.Copy(TenPlik, cel, true);
-                MessageBox.Show(
+                MessageBox.Show(J.T(
                     "Zapisałem instalator na pulpicie: „Trener Ustawki - instalator.exe”.\n\n" +
                     "Wyślij ten jeden plik znajomemu. Po uruchomieniu Trener sam się zainstaluje i będzie się aktualizował.\n\n" +
                     "Windows może pokazać ostrzeżenie „System Windows ochronił ten komputer” (program nie ma płatnego podpisu) – " +
                     "wtedy „Więcej informacji” → „Uruchom mimo to”.",
+                    "I saved the installer to your desktop: “Trener Ustawki - instalator.exe”.\n\n" +
+                    "Send this one file to a friend. When run, Trener installs itself and keeps itself updated.\n\n" +
+                    "Windows may show “Windows protected your PC” (the program has no paid signature) – " +
+                    "then click “More info” → “Run anyway”."),
                     "Trener Ustawki", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Nie udało się zapisać instalatora: " + ex.Message, "Trener Ustawki");
+                MessageBox.Show(J.T("Nie udało się zapisać instalatora: ", "Could not save the installer: ") + ex.Message, "Trener Ustawki");
             }
         }
 
         // Odinstalowanie: skroty, program, opcjonalnie dane. Zwraca true, gdy Trener ma sie zamknac.
         public static bool Odinstaluj()
         {
-            var odp = MessageBox.Show("Odinstalować Trenera Ustawki?\n\nUsunę program i skróty (pulpit, autostart).",
+            var odp = MessageBox.Show(J.T("Odinstalować Trenera Ustawki?\n\nUsunę program i skróty (pulpit, autostart).", "Uninstall Trener Ustawki?\n\nThis removes the program and its shortcuts (desktop, autostart)."),
                                       "Trener Ustawki", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (odp != MessageBoxResult.Yes)
                 return false;
-            bool dane = MessageBox.Show("Usunąć też historię gier, statystyki i ustawienia?\n\n(„Nie” = zostaną, przydadzą się przy ponownej instalacji)",
+            bool dane = MessageBox.Show(J.T("Usunąć też historię gier, statystyki i ustawienia?\n\n(„Nie” = zostaną, przydadzą się przy ponownej instalacji)", "Also delete your game history, statistics and settings?\n\n(“No” = they stay, useful if you reinstall)"),
                                         "Trener Ustawki", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
             try { if (File.Exists(SkrotPulpit)) File.Delete(SkrotPulpit); } catch (Exception) { }
             try { if (File.Exists(SkrotAutostart)) File.Delete(SkrotAutostart); } catch (Exception) { }
@@ -185,7 +201,7 @@ namespace TrenerUstawki
             {
                 Pliki.Loguj("Odinstalowanie: " + ex.Message);
             }
-            MessageBox.Show("Trener Ustawki został odinstalowany." + (dane ? "" : "\nTwoje dane zostały w: " + Pliki.Folder),
+            MessageBox.Show(J.T("Trener Ustawki został odinstalowany.", "Trener Ustawki has been uninstalled.") + (dane ? "" : J.T("\nTwoje dane zostały w: ", "\nYour data stays in: ") + Pliki.Folder),
                             "Trener Ustawki", MessageBoxButton.OK, MessageBoxImage.Information);
             return true;
         }

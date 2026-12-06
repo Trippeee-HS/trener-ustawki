@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 32;
+        public const int Wersja = 33;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,10 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "33", "Wersja angielska: ikona przy zegarze → „Language: English” (i z powrotem „Język: polski”)",
+                    "Animacja powitalna przy uruchomieniu (kliknij, żeby pominąć)",
+                    "Pełna wersja i okres próbny (2 Ustawki) dla nowych osób – Ty i dotychczasowi gracze macie pełną wersję za darmo",
+                    "Przygotowane okno opinii (włączy się po podłączeniu formularza)" },
             new[] { "32", "Symulator: poprawiona nauka efektów walki (statystyki przywołanych stronników nie liczą się już jako wzmocnienie) – efekty uczą się od nowa" },
             new[] { "31", "Instalator w jednym pliku: ikona przy zegarze → „Zapisz instalator na pulpicie (dla znajomych)”. Ten plik wystarczy wysłać – sam się zainstaluje",
                     "W menu ikony: „Odinstaluj Trenera…”" },
