@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 27;
+        public const int Wersja = 28;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,8 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "28", "Historia: gry po północy mają już poprawną datę (wcześniej dostawały datę poprzedniego dnia)",
+                    "Sprzątanie starych plików po poprzednich wersjach" },
             new[] { "27", "Naprawione: koniec gry (miejsce) nie pokazuje się już przed końcem animacji ostatniej walki",
                     "Podgląd planszy rywala: najedź myszką na gracza na tablicy po lewej, żeby zobaczyć jego ostatnią znaną planszę",
                     "Ocena wyboru: przy czasoskocznej karczmie i przedmiotach okienko z oceną każdej opcji (dane Firestone)",

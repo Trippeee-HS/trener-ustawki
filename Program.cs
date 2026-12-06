@@ -22,6 +22,7 @@ namespace TrenerUstawki
             // Folder roboczy = folder programu (inaczej Trener blokuje folder aktualizacji, z ktorego go uruchomiono)
             try { Directory.SetCurrentDirectory(AppDomain.CurrentDomain.BaseDirectory); }
             catch (Exception) { }
+            Pliki.SprzatnijStare();
             bool nowy;
             using (var mutex = new Mutex(true, "TrenerUstawki_jedna_instancja", out nowy))
             {
@@ -60,6 +61,21 @@ namespace TrenerUstawki
         public static string Historia { get { return Path.Combine(Folder, "historia.csv"); } }
         public static string Zaimportowane { get { return Path.Combine(Folder, "zaimportowane.txt"); } }
         public static string Statystyki { get { return Path.Combine(Folder, "statystyki.html"); } }
+
+        // Pliki po starszych wersjach Trenera, ktorych juz nic nie uzywa
+        public static void SprzatnijStare()
+        {
+            foreach (var n in new[] { "karty.txt", "walki.csv", "panel_buildy.txt", "panel_lobby.txt", "panel_walka.txt",
+                                      "panel_eliminacja.txt", "panel_podsumowanie.txt", "uklad2_podsumowanie.txt" })
+            {
+                try
+                {
+                    string p = Path.Combine(Folder, n);
+                    if (File.Exists(p)) File.Delete(p);
+                }
+                catch (Exception) { }
+            }
+        }
 
         private static int _logow;
         private static bool _przyciety;
@@ -281,7 +297,33 @@ namespace TrenerUstawki
                 if (czas.Length >= 5)
                     godz = " " + czas.Substring(0, 5);
             }
-            return dzien + godz;
+            return PoprawDzien(dzien + godz, Path.GetFileName(Path.GetDirectoryName(plikLogu) ?? ""));
+        }
+
+        // Gra po polnocy: folder logu ma date startu Hearthstone, wiec godzina gry wczesniejsza
+        // niz godzina startu oznacza nastepny dzien (np. start 23:24, gra 00:25 -> dzien pozniej)
+        public static string PoprawDzien(string data, string folderLubKlucz)
+        {
+            try
+            {
+                string folder = folderLubKlucz ?? "";
+                int k = folder.IndexOf('|');
+                if (k >= 0) folder = folder.Substring(0, k);
+                var cz = folder.Split('_');
+                DateTime d;
+                if (cz.Length < 6 || cz[0] != "Hearthstone"
+                    || !DateTime.TryParseExact(data, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out d))
+                    return data;
+                DateTime startHs;
+                if (!DateTime.TryParseExact(cz[1] + "-" + cz[2] + "-" + cz[3] + " " + cz[4] + ":" + cz[5], "yyyy-MM-dd HH:mm",
+                                            CultureInfo.InvariantCulture, DateTimeStyles.None, out startHs))
+                    return data;
+                // tylko gdy data to wciaz dzien startu, a godzina jest wczesniejsza niz start
+                if (d.Date == startHs.Date && d.TimeOfDay < startHs.TimeOfDay)
+                    return d.AddDays(1).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            }
+            catch (Exception) { }
+            return data;
         }
 
         public static List<WpisHistorii> Wczytaj()
@@ -298,7 +340,7 @@ namespace TrenerUstawki
                         continue;
                     var w = new WpisHistorii
                     {
-                        Data = c[0],
+                        Data = PoprawDzien(c[0], c[12]),
                         Bohater = c[1],
                         Miejsce = Int(c[2]),
                         Tura = Int(c[3]),
