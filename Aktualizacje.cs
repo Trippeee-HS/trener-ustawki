@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 28;
+        public const int Wersja = 29;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,10 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "29", "Symulator uczy się efektów w trakcie walki z Twoich gier (np. Pomścij, gdy atakuje, przywołania) – szanse będą coraz dokładniejsze",
+                    "Lobby: przy plemieniu pokazuje, o ile karty tego plemienia w karczmie są wzmocnione (np. Aberracje +2/+2)",
+                    "Najlepszy zakup: gwiazdka tylko na stronnikach (bez zaklęć karczmy)",
+                    "Podgląd planszy rywala: dokładniej trafia w graczy na tablicy w solo" },
             new[] { "28", "Historia: gry po północy mają już poprawną datę (wcześniej dostawały datę poprzedniego dnia)",
                     "Sprzątanie starych plików po poprzednich wersjach" },
             new[] { "27", "Naprawione: koniec gry (miejsce) nie pokazuje się już przed końcem animacji ostatniej walki",

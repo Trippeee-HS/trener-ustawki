@@ -36,6 +36,8 @@ namespace TrenerUstawki
         public List<KeyValuePair<string, string>> Wybor = new List<KeyValuePair<string, string>>();   // otwarty wybor w grze: nazwa, CardID
         public List<WpisTablicy> Tablica = new List<WpisTablicy>();
         public Dictionary<string, MigawkaWalki> PlanszeRywali = new Dictionary<string, MigawkaWalki>();   // CardID bohatera -> ostatnia walka
+        public Dictionary<string, int[]> Wzmocnienia = new Dictionary<string, int[]>();   // plemie -> [+atak, +zdrowie] kart w karczmie
+        public HashSet<string> CzaryKarczmy = new HashSet<string>();                     // CardID zaklec w ofercie karczmy
         public List<string> MojaReka = new List<string>();   // CardID kart w rece
         public SortedDictionary<int, int> WynikiRund = new SortedDictionary<int, int>();   // runda -> wygrana 1/0
         public List<int> NieuzytaMoc = new List<int>();
@@ -162,6 +164,10 @@ namespace TrenerUstawki
             _koniecNaEkranie = false;
             _wyborOpcje.Clear();
             _zbieramWybor = false;
+            _blokiEfektow.Clear();
+            _bazowe.Clear();
+            _wzmocnienia.Clear();
+            _walkaSmierci = -1;
             _zgloszonaRunda = -1;
             _kartyKarczmy = new HashSet<string>();
             _zbieramOpcje = false;
@@ -302,7 +308,19 @@ namespace TrenerUstawki
                     return;
                 var mt = ReTag.Match(tresc);
                 if (mt.Success)
-                    UstawTag(_biezaca, mt.Groups[1].Value, mt.Groups[2].Value);
+                {
+                    string tg = mt.Groups[1].Value;
+                    int wb;
+                    // Statystyki z chwili utworzenia karty = bazowe (do wzmocnien plemion w karczmie)
+                    if (_tworzenie && (tg == "ATK" || tg == "HEALTH") && int.TryParse(mt.Groups[2].Value, out wb))
+                    {
+                        int[] b;
+                        if (!_bazowe.TryGetValue(_biezaca, out b))
+                            _bazowe[_biezaca] = b = new[] { -1, -1 };
+                        b[tg == "ATK" ? 0 : 1] = wb;
+                    }
+                    UstawTag(_biezaca, tg, mt.Groups[2].Value);
+                }
                 return;
             }
 
@@ -321,6 +339,7 @@ namespace TrenerUstawki
                         zrodlo = idZ;
                 }
                 _bloki.Add(new KeyValuePair<int, List<int>>(zrodlo, zrodlo >= 0 ? new List<int>() : null));
+                _blokiEfektow.Add(NowyBlokEfektu(tresc));
             }
             else if (tresc.StartsWith("BLOCK_END", StringComparison.Ordinal))
             {
@@ -330,6 +349,13 @@ namespace TrenerUstawki
                     _bloki.RemoveAt(_bloki.Count - 1);
                     if (b.Key >= 0 && b.Value.Count > 0)
                         ZapiszAgonie(b.Key, b.Value);
+                }
+                if (_blokiEfektow.Count > 0)
+                {
+                    var be = _blokiEfektow[_blokiEfektow.Count - 1];
+                    _blokiEfektow.RemoveAt(_blokiEfektow.Count - 1);
+                    if (be != null)
+                        ZapiszEfekt(be);
                 }
             }
 
@@ -350,6 +376,10 @@ namespace TrenerUstawki
                 if (id < 0)
                     return;
                 string tag = m.Groups[2].Value;
+                if ((tag == "ATK" || tag == "HEALTH") && _blokiEfektow.Count > 0)
+                    NotujWzmocnienie(id, tag, m.Groups[3].Value);
+                if (tag == "ZONE" && m.Groups[3].Value == "GRAVEYARD" && _rywal != null)
+                    NotujSmierc(id);
                 UstawTag(id, tag, m.Groups[3].Value);
                 // Obrazenia bohatera w trakcie walki = przegrana tej strony
                 if (_rywal != null && (tag == "DAMAGE" || tag == "ARMOR"))
@@ -405,12 +435,17 @@ namespace TrenerUstawki
                     _encjaWalka[_biezaca] = _walka;
                 if (_bloki.Count > 0 && _bloki[_bloki.Count - 1].Key >= 0)
                     _bloki[_bloki.Count - 1].Value.Add(_biezaca);
+                var bef = AktywnyBlokEfektu();
+                if (bef != null)
+                    bef.Utworzone.Add(_biezaca);
+                _tworzenie = true;
                 return;
             }
 
             m = ReUpdate.Match(tresc);
             if (m.Success)
             {
+                _tworzenie = false;
                 _biezaca = Rozwiaz(m.Groups[1].Value);
                 if (_biezaca >= 0 && m.Groups[2].Value.Length > 0)
                     _karty[_biezaca] = m.Groups[2].Value;
@@ -547,6 +582,115 @@ namespace TrenerUstawki
         private List<MigawkaWalki> _migawkiRundy = new List<MigawkaWalki>();
         private static readonly Regex ReBlokZrodlo = new Regex(@"^BLOCK_START BlockType=TRIGGER Entity=\[.*?\bid=(\d+)\b", RegexOptions.Compiled);
         private HashSet<int> _martwe = new HashSet<int>();
+
+        // --- Nauka efektow w trakcie walki ("Pomscij", "gdy atakuje" itp.) ---
+        private class BlokEfektu
+        {
+            public int Zrodlo, Kontroler, Smierci, A, H;
+            public bool Siebie;
+            public List<int> Utworzone = new List<int>();
+        }
+        private readonly List<BlokEfektu> _blokiEfektow = new List<BlokEfektu>();
+        private readonly Dictionary<int, int> _smierci = new Dictionary<int, int>();       // kontroler -> smierci w tej walce
+        private readonly Dictionary<int, int> _ostatnieWyzw = new Dictionary<int, int>();  // zrodlo -> smierci przy ostatnim wyzwoleniu
+        private int _walkaSmierci = -1;
+        private bool _tworzenie;
+        private readonly Dictionary<int, int[]> _bazowe = new Dictionary<int, int[]>();       // encja -> [atak, zdrowie] przy utworzeniu
+        private readonly Dictionary<string, int[]> _wzmocnienia = new Dictionary<string, int[]>(StringComparer.Ordinal);
+
+        private void NowaWalkaSmierci()
+        {
+            if (_walkaSmierci == _walka) return;
+            _walkaSmierci = _walka;
+            _smierci.Clear();
+            _ostatnieWyzw.Clear();
+        }
+
+        // Blok wyzwolenia od zywego stronnika w trakcie walki (po pierwszym ataku - efekty startu walki sa juz w migawce)
+        private BlokEfektu NowyBlokEfektu(string tresc)
+        {
+            if (_rywal == null || _migawka == null || _migawka.Walka != _walka
+                || !tresc.StartsWith("BLOCK_START BlockType=TRIGGER Entity=", StringComparison.Ordinal))
+                return null;
+            var mz = ReBlokZrodlo.Match(tresc);
+            int id;
+            if (!mz.Success || !int.TryParse(mz.Groups[1].Value, out id) || _martwe.Contains(id))
+                return null;
+            var t = Encja(id);
+            if (t == null || Tekst(t, "CARDTYPE") != "MINION" || Tekst(t, "ZONE") != "PLAY")
+                return null;
+            NowaWalkaSmierci();
+            int k = Liczba(t, "CONTROLLER");
+            int sm;
+            _smierci.TryGetValue(k, out sm);
+            return new BlokEfektu { Zrodlo = id, Kontroler = k, Smierci = sm };
+        }
+
+        private BlokEfektu AktywnyBlokEfektu()
+        {
+            for (int i = _blokiEfektow.Count - 1; i >= 0; i--)
+                if (_blokiEfektow[i] != null)
+                    return _blokiEfektow[i];
+            return null;
+        }
+
+        private void NotujWzmocnienie(int id, string tag, string wartosc)
+        {
+            var b = AktywnyBlokEfektu();
+            if (b == null) return;
+            var t = Encja(id);
+            int nowa;
+            if (t == null || Tekst(t, "CARDTYPE") != "MINION" || Liczba(t, "CONTROLLER") != b.Kontroler || !int.TryParse(wartosc, out nowa))
+                return;
+            int d = nowa - Liczba(t, tag);
+            if (d <= 0) return;
+            if (tag == "ATK") b.A += d; else b.H += d;
+            if (id == b.Zrodlo) b.Siebie = true;
+        }
+
+        private void NotujSmierc(int id)
+        {
+            var t = Encja(id);
+            if (t == null || Tekst(t, "CARDTYPE") != "MINION" || Tekst(t, "ZONE") != "PLAY")
+                return;
+            NowaWalkaSmierci();
+            int k = Liczba(t, "CONTROLLER");
+            int sm;
+            _smierci.TryGetValue(k, out sm);
+            _smierci[k] = sm + 1;
+        }
+
+        private void ZapiszEfekt(BlokEfektu b)
+        {
+            string karta;
+            if (!_karty.TryGetValue(b.Zrodlo, out karta) || string.IsNullOrEmpty(karta) || karta.Contains("HERO"))
+                return;
+            StronnikSym token = null;
+            foreach (var id in b.Utworzone)
+            {
+                var t = Encja(id);
+                if (t == null || Tekst(t, "CARDTYPE") != "MINION" || Liczba(t, "CREATOR") != b.Zrodlo)
+                    continue;
+                string kt;
+                _karty.TryGetValue(id, out kt);
+                token = new StronnikSym
+                {
+                    Karta = kt, Atak = Liczba(t, "ATK"), Zdrowie = Liczba(t, "HEALTH"),
+                    Tarcza = Tekst(t, "DIVINE_SHIELD") == "1", Prowokacja = Tekst(t, "TAUNT") == "1", Odrodzenie = Tekst(t, "REBORN") == "1",
+                    Jad = Tekst(t, "POISONOUS") == "1" || Tekst(t, "VENOMOUS") == "1",
+                    Szal = Tekst(t, "WINDFURY") == "1" || Tekst(t, "MEGA_WINDFURY") == "1",
+                    Poziom = Math.Max(1, Liczba(t, "TECH_LEVEL"))
+                };
+                break;
+            }
+            if (b.A + b.H <= 0 && token == null)
+                return;
+            int poprzednie;
+            bool nowa = !_ostatnieWyzw.TryGetValue(b.Zrodlo, out poprzednie);
+            int przerwa = nowa ? b.Smierci : b.Smierci - poprzednie;
+            _ostatnieWyzw[b.Zrodlo] = b.Smierci;
+            Efekty.Ucz(karta, przerwa, b.A, b.H, b.Siebie, token, nowa);
+        }
         private List<KeyValuePair<int, List<int>>> _bloki = new List<KeyValuePair<int, List<int>>>();
         private SortedDictionary<int, int> _wynikiRund = new SortedDictionary<int, int>();   // runda -> wygrana 1/0
         private List<int> _nieuzytaMoc = new List<int>();   // rundy, w ktorych aktywna moc bohatera zostala nieuzyta
@@ -944,6 +1088,7 @@ namespace TrenerUstawki
             // rywal -> stronnicy z ostatniej walki (id encji, plemiona)
             var rywale = new Dictionary<string, List<KeyValuePair<int, HashSet<string>>>>();
             int najnowszyPrzycisk = -1;
+            var wzmTeraz = new Dictionary<string, int[]>(StringComparer.Ordinal);   // plemie -> wzmocnienie w obecnej ofercie
 
             foreach (var kv in _encje)
             {
@@ -981,6 +1126,21 @@ namespace TrenerUstawki
                 {
                     string kb = Bazowa(karta, kv.Key, s);
                     s.Karczma.Add(new KeyValuePair<int, string>(Liczba(t, "ZONE_POSITION"), kb));
+                    if (!stronnik)
+                        s.CzaryKarczmy.Add(kb);
+                    // Wzmocnienie plemienia w karczmie: aktualne statystyki minus te z chwili pojawienia sie karty
+                    int[] baza;
+                    if (stronnik && Tekst(t, "PREMIUM") != "1" && _bazowe.TryGetValue(kv.Key, out baza) && baza[0] >= 0 && baza[1] >= 0)
+                    {
+                        int da = Liczba(t, "ATK") - baza[0], dh = Liczba(t, "HEALTH") - baza[1];
+                        foreach (var pw in PlemionaEncji(t))
+                        {
+                            int[] st;
+                            // najmniejsze wzmocnienie wsrod kart plemienia = to, co dostaje cale plemie
+                            if (!wzmTeraz.TryGetValue(pw, out st)) wzmTeraz[pw] = new[] { da, dh };
+                            else { st[0] = Math.Min(st[0], da); st[1] = Math.Min(st[1], dh); }
+                        }
+                    }
                     // Karczma oferuje tylko plemiona z lobby: stronnik jednego plemienia od razu je potwierdza
                     if (stronnik)
                     {
@@ -1062,6 +1222,12 @@ namespace TrenerUstawki
             }
 
             s.Karczma = s.Karczma.OrderBy(k => k.Key).ToList();
+            // Wzmocnienia plemion: pamietamy ostatnie znane (plemienia moze teraz nie byc w ofercie)
+            if (!s.Walka)
+                foreach (var kw in wzmTeraz)
+                    _wzmocnienia[kw.Key] = new[] { Math.Max(0, kw.Value[0]), Math.Max(0, kw.Value[1]) };
+            foreach (var kw in _wzmocnienia)
+                s.Wzmocnienia[kw.Key] = kw.Value;
             // Log zapisuje cala walke od razu, wiec gdy ja czytamy, walka w logu juz sie skonczyla,
             // a na ekranie dopiero trwa (tura parzysta). Pokazujemy migawke ostatniej walki.
             s.Bitwa = _migawka;

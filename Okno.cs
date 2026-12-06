@@ -512,6 +512,8 @@ namespace TrenerUstawki
             double najW = -0.05;   // pokazujemy tylko wyraznie dobra karte
             for (int i = 0; i < s.Karczma.Count; i++)
             {
+                if (s.CzaryKarczmy != null && s.CzaryKarczmy.Contains(s.Karczma[i].Value))
+                    continue;   // tylko stronnicy - zaklecia maja inne statystyki zagran
                 var w = Oceny.WplywWTurze(s.Karczma[i].Value, s.Tura);
                 if (w.HasValue && w.Value < najW)
                 {
@@ -551,7 +553,7 @@ namespace TrenerUstawki
                 double rx = (p.X * sx - (gra.Left + gra.Width / 2)) / gra.Height;
                 double ry = (p.Y * sy - gra.Top) / gra.Height;
                 // Tablica graczy po lewej (zmierzona na ekranie 16:9): x od srodka w wysokosciach okna, y jako ulamek wysokosci
-                const double Gora = 0.14, Dol = 0.86;
+                const double Gora = 0.148, Dol = 0.845;   // zmierzone: solo 8 graczy co ~94 px, duo 4 druzyny (1080p)
                 if (rx < -0.70 || rx > -0.53 || ry < Gora || ry >= Dol)
                 {
                     _podglad.Schowaj();
@@ -752,12 +754,26 @@ namespace TrenerUstawki
             var w = new List<Wiersz>();
             if (s.PlemionaWGrze.Count > 0)
             {
-                var plemiona = s.PlemionaWGrze.Select(p => Nazwa(p)).ToList();
-                w.Add(new Wiersz("PLEMIONA W GRZE", Zloty, true));
-                w.Add(new Wiersz("T|" + string.Join(",", plemiona.ToArray()), Bialy, false)
+                // Przy plemieniu: o ile karty tego plemienia w karczmie sa wzmocnione (atak/zdrowie)
+                var plemiona = s.PlemionaWGrze.Select(p =>
                 {
-                    Element = () => Styl.RzadPlakietek(plemiona.Select(n => Styl.Plakietka(n, Bialy)).ToArray())
+                    int[] wz;
+                    bool jest = s.Wzmocnienia != null && s.Wzmocnienia.TryGetValue(p, out wz) && (wz[0] > 0 || wz[1] > 0);
+                    string tekst = Nazwa(p);
+                    if (jest)
+                    {
+                        s.Wzmocnienia.TryGetValue(p, out wz);
+                        tekst += "  +" + wz[0] + "/+" + wz[1];
+                    }
+                    return Tuple.Create(tekst, jest);
+                }).ToList();
+                w.Add(new Wiersz("PLEMIONA W GRZE", Zloty, true));
+                w.Add(new Wiersz("T|" + string.Join(",", plemiona.Select(x => x.Item1).ToArray()), Bialy, false)
+                {
+                    Element = () => Styl.RzadPlakietek(plemiona.Select(x => Styl.Plakietka(x.Item1, x.Item2 ? Zielony : Bialy)).ToArray())
                 });
+                if (plemiona.Any(x => x.Item2))
+                    w.Add(new Wiersz("Zielone: karty plemienia w karczmie mają +atak/+zdrowie.", Szary, false) { Rozmiar = 11 });
             }
 
             var zbierane = s.Rywale.Where(r => r.GlownePlemie != null)
