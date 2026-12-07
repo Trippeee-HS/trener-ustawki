@@ -256,17 +256,81 @@ namespace TrenerUstawki
         public static bool Zablokowane { get { Sprawdz(); return _zablokowane; } }
         public static int PozostaloDarmowych { get { Sprawdz(); return Math.Max(0, DarmoweGry - _uzyte); } }
 
-        public static bool Aktywuj(string kod)
+        private static string PlikAktywacji { get { return Path.Combine(Pliki.Folder, "aktywacja.txt"); } }
+
+        // Identyfikator tego komputera (bez danych osobowych - tylko skrot)
+        public static string IdKomputera()
         {
-            if (!KodPoprawny(kod)) return false;
+            return "K:" + Hash(Sol + "|maszyna|" + Environment.MachineName + "|" + Environment.UserName).Substring(0, 24);
+        }
+
+        // Wynik aktywacji: "ok", "zly_kod", "limit", "zwrocony", "offline" (bez internetu - kod przyjety, potwierdzimy pozniej)
+        public static string Aktywuj(string kod)
+        {
+            if (!KodPoprawny(kod)) return "zly_kod";
+            string n = Normalizuj(kod);
+            string wynik = "offline";
+            try
+            {
+                var odp = Serwer.Wyslij("/aktywuj", new System.Collections.Generic.Dictionary<string, object>
+                {
+                    { "kod", n }, { "maszyna", IdKomputera() }, { "wersja", Aktualizacje.Wersja }
+                }, 10000);
+                wynik = Serwer.Ok(odp) ? "ok" : Serwer.Powod(odp);
+                if (wynik == "limit_zapytan") wynik = "offline";
+            }
+            catch (Exception ex)
+            {
+                Pliki.Loguj("Aktywacja (serwer): " + ex.Message);
+            }
+            if (wynik != "ok" && wynik != "offline") return wynik;
             try
             {
                 Directory.CreateDirectory(Pliki.Folder);
-                File.WriteAllText(PlikLicencji, Normalizuj(kod));
+                File.WriteAllText(PlikLicencji, n);
+                if (wynik == "ok") File.WriteAllText(PlikAktywacji, n + "|" + DateTime.Now.ToString("yyyy-MM-dd"));
             }
-            catch (Exception) { return false; }
+            catch (Exception) { return "blad"; }
             _sprawdzono = DateTime.MinValue;
-            return true;
+            return wynik;
+        }
+
+        // Po starcie: potwierdza kod na serwerze, jesli nie byl potwierdzony albo minal tydzien.
+        // Kod zwrocony (zwrot pieniedzy) albo uzyty na zbyt wielu komputerach przestaje dzialac.
+        public static void PotwierdzWTle()
+        {
+            var w = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    string lic = File.Exists(PlikLicencji) ? File.ReadAllText(PlikLicencji).Trim() : "";
+                    if (!KodPoprawny(lic)) return;   // brak kodu albo znacznik zalozyciela
+                    string akt = File.Exists(PlikAktywacji) ? File.ReadAllText(PlikAktywacji).Trim() : "";
+                    var cz = akt.Split('|');
+                    DateTime kiedy;
+                    if (cz.Length == 2 && cz[0] == lic && DateTime.TryParse(cz[1], out kiedy) && (DateTime.Now - kiedy).TotalDays < 7)
+                        return;
+                    var odp = Serwer.Wyslij("/aktywuj", new System.Collections.Generic.Dictionary<string, object>
+                    {
+                        { "kod", lic }, { "maszyna", IdKomputera() }, { "wersja", Aktualizacje.Wersja }
+                    }, 15000);
+                    string powod = Serwer.Ok(odp) ? "ok" : Serwer.Powod(odp);
+                    if (powod == "ok")
+                        File.WriteAllText(PlikAktywacji, lic + "|" + DateTime.Now.ToString("yyyy-MM-dd"));
+                    else if (powod == "zwrocony" || powod == "limit" || powod == "zly_kod")
+                    {
+                        Pliki.Loguj("Licencja wycofana przez serwer: " + powod);
+                        File.Delete(PlikLicencji);
+                        try { File.Delete(PlikAktywacji); } catch (Exception) { }
+                        _sprawdzono = DateTime.MinValue;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Pliki.Loguj("Licencja (potwierdzenie): " + ex.Message);
+                }
+            }) { IsBackground = true };
+            w.Start();
         }
 
         public static void OtworzStroneKupna()
@@ -322,16 +386,33 @@ namespace TrenerUstawki
                 var aktywuj = przycisk(J.T("Aktywuj", "Activate"), Styl.Zloty, Brushes.Black);
                 aktywuj.Click += delegate
                 {
-                    if (Aktywuj(pole.Text))
+                    aktywuj.IsEnabled = false;
+                    info.Text = J.T("Sprawdzam kod…", "Checking the code…");
+                    info.Foreground = Styl.Szary;
+                    string kod = pole.Text;
+                    var watek = new System.Threading.Thread(() =>
                     {
-                        MessageBox.Show(J.T("Gotowe! Pełna wersja Trenera jest aktywna. Miłej gry!", "Done! Trener full version is active. Have fun!"), "Trener Ustawki");
-                        w.Close();
-                    }
-                    else
-                    {
-                        info.Text = J.T("Ten kod jest nieprawidłowy. Sprawdź, czy przepisałeś go dokładnie.", "This code is not valid. Check that you typed it exactly.");
-                        info.Foreground = Styl.Czerwony;
-                    }
+                        string wynik = Aktywuj(kod);
+                        w.Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            aktywuj.IsEnabled = true;
+                            if (wynik == "ok" || wynik == "offline")
+                            {
+                                MessageBox.Show(J.T("Gotowe! Pełna wersja Trenera jest aktywna. Miłej gry!", "Done! Trener full version is active. Have fun!"), "Trener Ustawki");
+                                w.Close();
+                                return;
+                            }
+                            info.Foreground = Styl.Czerwony;
+                            if (wynik == "limit")
+                                info.Text = J.T("Ten kod jest już aktywny na 3 komputerach. Jeśli zmieniłeś komputer, napisz na kontakt@trenerustawki.pl – odblokujemy go.",
+                                                "This code is already active on 3 PCs. If you changed your PC, write to kontakt@trenerustawki.pl and we'll unlock it.");
+                            else if (wynik == "zwrocony")
+                                info.Text = J.T("Ten kod został unieważniony (zwrot pieniędzy).", "This code has been cancelled (refunded).");
+                            else
+                                info.Text = J.T("Ten kod jest nieprawidłowy. Sprawdź, czy przepisałeś go dokładnie.", "This code is not valid. Check that you typed it exactly.");
+                        }));
+                    }) { IsBackground = true };
+                    watek.Start();
                 };
                 pole.KeyDown += (s, e) => { if (e.Key == Key.Enter) aktywuj.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); };
                 przyciski.Children.Add(kup);

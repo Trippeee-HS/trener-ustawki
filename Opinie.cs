@@ -1,4 +1,4 @@
-// Trener Ustawki - prosba o opinie po kilku grach; opinia idzie mailem do autora przez Web3Forms
+﻿// Trener Ustawki - prosba o opinie po kilku grach; opinia idzie mailem do autora przez Web3Forms
 // (w programie jest tylko klucz formularza, bez adresu e-mail i bez hasel).
 // C# 5 (kompilator wbudowany w Windows). Plik zapisany w UTF-8.
 
@@ -17,14 +17,11 @@ namespace TrenerUstawki
 {
     public static class Opinie
     {
-        private const string Adres = "https://api.web3forms.com/submit";
-        // Klucz formularza z web3forms.com (wiadomosci trafiaja na adres podany przy jego zakladaniu). Pusty = opinie wylaczone.
-        private const string Klucz = "";
         private static readonly int[] PoIluGrach = { 3, 25 };   // kiedy zapytac (liczba gier w historii)
         private static string Plik { get { return Path.Combine(Pliki.Folder, "opinie.txt"); } }
         private static bool _pokazane;
 
-        public static bool Wlaczone { get { return Klucz.Length > 0; } }
+        public static bool Wlaczone { get { return true; } }
 
         // Wolane po skonczonej grze: czy pora zapytac o opinie
         public static void MozeZapytaj(int gier)
@@ -167,30 +164,19 @@ namespace TrenerUstawki
         {
             try
             {
-                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-                string tresc = "Ocena: " + (ocena > 0 ? ocena + "/5" : "-") + "\n" +
-                               "Wiadomość: " + (string.IsNullOrWhiteSpace(tekst) ? "-" : tekst.Trim()) + "\n" +
-                               "Kontakt do odpowiedzi: " + (string.IsNullOrWhiteSpace(odpowiedz) ? "-" : odpowiedz.Trim()) + "\n" +
-                               "Wersja: " + Aktualizacje.Wersja + ", język: " + (J.EN ? "en" : "pl") +
-                               ", gier: " + Historia.Wczytaj().Count + ", pełna wersja: " + (Licencja.Aktywna ? "tak" : "nie");
-                var dane = new System.Collections.Generic.Dictionary<string, object>
+                var odp = Serwer.Wyslij("/opinia", new System.Collections.Generic.Dictionary<string, object>
                 {
-                    { "access_key", Klucz },
-                    { "subject", "Trener Ustawki – opinia (" + (ocena > 0 ? ocena + "/5" : "bez oceny") + ")" },
-                    { "from_name", "Trener Ustawki" },
-                    { "message", tresc }
-                };
-                string json = new JavaScriptSerializer().Serialize(dane);
-                using (var wc = new WebClient())
-                {
-                    wc.Encoding = Encoding.UTF8;
-                    wc.Headers[HttpRequestHeader.ContentType] = "application/json";
-                    wc.Headers[HttpRequestHeader.Accept] = "application/json";
-                    wc.Headers[HttpRequestHeader.UserAgent] = "TrenerUstawki/" + Aktualizacje.Wersja;
-                    string odp = wc.UploadString(Adres, "POST", json);
-                    Pliki.Loguj("Opinia wyslana: " + (odp.Length > 200 ? odp.Substring(0, 200) : odp));
-                    return odp.Contains("\"success\":true") || odp.Contains("\"success\": true");
-                }
+                    { "ocena", ocena },
+                    { "tekst", (tekst ?? "").Trim() },
+                    { "email", (odpowiedz ?? "").Trim() },
+                    { "wersja", Aktualizacje.Wersja },
+                    { "jezyk", J.EN ? "en" : "pl" },
+                    { "gry", Historia.Wczytaj().Count },
+                    { "pelna", Licencja.Aktywna ? "tak" : "nie" }
+                });
+                bool ok = Serwer.Ok(odp);
+                Pliki.Loguj("Opinia wyslana: " + (ok ? "ok" : Serwer.Powod(odp)));
+                return ok;
             }
             catch (Exception ex)
             {

@@ -58,7 +58,15 @@ namespace TrenerUstawki
                 app.DispatcherUnhandledException += (s, e) =>
                 {
                     Pliki.Loguj("Blad: " + e.Exception);
+                    RaportyBledow.Zapisz(e.Exception, "okno");
                     e.Handled = true;
+                };
+                AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+                {
+                    var ex = e.ExceptionObject as Exception;
+                    if (ex == null) return;
+                    Pliki.Loguj("Blad krytyczny: " + ex);
+                    RaportyBledow.Zapisz(ex, "watek");
                 };
                 var okno = new OknoTrenera(args.Contains("/autostart"), args.Contains("/zaktualizowano"));
                 app.Run(okno);

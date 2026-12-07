@@ -144,6 +144,11 @@ namespace TrenerUstawki
             UtworzIkone();
             NasluchujSygnalu();
             Styl.OtworzMenu = PokazMenu;
+            Licencja.PotwierdzWTle();
+            // Po animacji powitalnej: zapytaj o wyslanie raportu, jesli ostatnio byl blad
+            var tRaport = new DispatcherTimer { Interval = TimeSpan.FromSeconds(7) };
+            tRaport.Tick += delegate { tRaport.Stop(); RaportyBledow.ZapytajOWyslanie(); };
+            tRaport.Start();
             // Reczne uruchomienie (skrot na pulpicie): po animacji powitalnej pokaz menu
             if (!autostart && !zaktualizowano)
             {

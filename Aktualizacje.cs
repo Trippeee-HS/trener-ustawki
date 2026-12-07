@@ -14,14 +14,18 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 36;
+        public const int Wersja = 37;
 
-        // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
-        public const string Repo = "Trippeee-HS/trener-ustawki";
+        // Skad pobieramy nowe wersje: plik wersja.txt (numer, nazwa pliku, SHA-256) i gotowy program .exe
+        public const string AdresWydan = "https://trenerustawki.pl/wydania/";
 
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "37", "Aktualizacje szybsze i pewniejsze: Trener pobiera gotowy program zamiast budować go na Twoim komputerze",
+                    "Okno „Wyślij opinię” działa – opinie trafiają prosto do autora",
+                    "Gdy Trener napotka błąd, przy następnym uruchomieniu zapyta, czy wysłać raport (tylko za Twoją zgodą)",
+                    "Kod pełnej wersji działa na maksymalnie 3 komputerach" },
             new[] { "36", "W menu Trenera jest kafelek Discord – serwer z pomocą, pomysłami i szukaniem partnera do duo" },
             new[] { "35", "Nowe menu Trenera – zwykłe okno z ustawieniami, statystykami i pełną wersją. Otwierasz je zębatką ⚙ na okienkach, skrótem na pulpicie albo kliknięciem ikony przy zegarze",
                     "Prawy klik na okienku Tempo też otwiera menu" },
@@ -205,44 +209,19 @@ namespace TrenerUstawki
         public static volatile string Stan;          // tekst do pokazania w menu
         private static volatile bool _trwa;
         private static DateTime _ostatnieSprawdzenie = DateTime.MinValue;
-        private static List<string> _plikiDoPobrania;
+        private static string _plikWydania, _shaWydania;
         private static int _nieudanaWersja;
         private static DateTime _nieudanaKiedy = DateTime.MinValue;
 
-        public static bool Wlaczone { get { return !string.IsNullOrEmpty(Repo); } }
+        public static bool Wlaczone { get { return true; } }
 
-        private static string FolderAktualizacji
+        private static string FolderProgramu
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TrenerUstawki", "aktualizacja"); }
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TrenerUstawki"); }
         }
-
-        // Najnowszy commit w repozytorium. Pliki pobieramy z adresu z tym numerem, bo adres ".../main/..."
-        // bywa przez kilka minut nieaktualny (pamiec podreczna GitHuba).
-        private static string _sha;
 
         // Wolane po recznym sprawdzeniu (z watku w tle) z tekstem dla uzytkownika
         public static Action<string> PoRecznymSprawdzeniu;
-
-        private static string Adres(string plik)
-        {
-            return "https://raw.githubusercontent.com/" + Repo + "/" + (_sha ?? "main") + "/" + plik;
-        }
-
-        private static string NajnowszyCommit()
-        {
-            try
-            {
-                string sha = Bohaterowie.Pobierz("https://api.github.com/repos/" + Repo + "/commits/main",
-                                                 "application/vnd.github.sha").Trim();
-                if (sha.Length == 40 && sha.All(c => Uri.IsHexDigit(c)))
-                    return sha;
-            }
-            catch (Exception ex)
-            {
-                Pliki.Loguj("Aktualizacje (commit): " + ex.Message);
-            }
-            return null;
-        }
 
         // Ustawiane przez okno: czy trwa gra w Ustawke (wtedy nie przerywamy)
         public static volatile bool TrwaGra;
@@ -259,7 +238,23 @@ namespace TrenerUstawki
             catch (Exception) { return false; }
         }
 
-        // Wolane regularnie z okna. Sprawdza co 6 godzin; instaluje tylko, gdy Hearthstone jest wylaczony.
+        private static byte[] PobierzBajty(string adres)
+        {
+            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
+            var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(adres);
+            req.UserAgent = "TrenerUstawki/" + Wersja;
+            req.Timeout = 60000;
+            req.ReadWriteTimeout = 60000;
+            using (var resp = req.GetResponse())
+            using (var st = resp.GetResponseStream())
+            using (var ms = new MemoryStream())
+            {
+                st.CopyTo(ms);
+                return ms.ToArray();
+            }
+        }
+
+        // Wolane regularnie z okna (co 5 minut sprawdza, czy jest nowa wersja)
         public static void Sprawdz(bool wymus)
         {
             if (!Wlaczone || _trwa)
@@ -281,13 +276,16 @@ namespace TrenerUstawki
             {
                 try
                 {
-                    _sha = NajnowszyCommit();
-                    string tekst = Bohaterowie.Pobierz(Adres("wersja.txt"));
+                    // ?t= omija pamiec podreczna serwera strony
+                    string tekst = Encoding.UTF8.GetString(PobierzBajty(AdresWydan + "wersja.txt?t=" + DateTime.UtcNow.Ticks)).TrimStart('\uFEFF');
                     var linie = tekst.Replace("\r", "").Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
                     int v;
-                    if (linie.Count >= 2 && int.TryParse(linie[0], out v))
+                    if (linie.Count >= 3 && int.TryParse(linie[0], out v)
+                        && System.Text.RegularExpressions.Regex.IsMatch(linie[1], "^[A-Za-z0-9._-]+\\.exe$")
+                        && System.Text.RegularExpressions.Regex.IsMatch(linie[2], "^[0-9a-fA-F]{64}$"))
                     {
-                        _plikiDoPobrania = linie.Skip(1).ToList();
+                        _plikWydania = linie[1];
+                        _shaWydania = linie[2].ToLowerInvariant();
                         DostepnaWersja = v;
                         Stan = v > Wersja ? "Nowa wersja " + v : null;
                     }
@@ -296,14 +294,14 @@ namespace TrenerUstawki
                 {
                     Pliki.Loguj("Aktualizacje (sprawdzanie): " + ex.Message);
                     if (wymus && PoRecznymSprawdzeniu != null)
-                        PoRecznymSprawdzeniu("Nie udało się sprawdzić aktualizacji. Sprawdź internet i spróbuj później.");
+                        PoRecznymSprawdzeniu(J.T("Nie udało się sprawdzić aktualizacji. Sprawdź internet i spróbuj później.", "Couldn't check for updates. Check your internet connection and try again later."));
                 }
                 finally
                 {
                     _trwa = false;
                 }
                 if (wymus && DostepnaWersja > 0 && DostepnaWersja <= Wersja && PoRecznymSprawdzeniu != null)
-                    PoRecznymSprawdzeniu("Masz najnowszą wersję (" + Wersja + ").");
+                    PoRecznymSprawdzeniu(J.T("Masz najnowszą wersję (" + Wersja + ").", "You have the latest version (" + Wersja + ")."));
                 if (DostepnaWersja > Wersja && (wymus || MoznaInstalowac()))
                     Instaluj();
             });
@@ -311,10 +309,10 @@ namespace TrenerUstawki
             w.Start();
         }
 
-        // Pobieranie i budowanie zawsze w tle - inaczej okienka (i pasek postepu) stoja w miejscu
+        // Pobieranie zawsze w tle - inaczej okienka (i pasek postepu) stoja w miejscu
         private static void Instaluj()
         {
-            if (_trwa || _plikiDoPobrania == null)
+            if (_trwa || _plikWydania == null)
                 return;
             _trwa = true;
             var w = new Thread(InstalujWTle);
@@ -324,86 +322,58 @@ namespace TrenerUstawki
 
         private static void InstalujWTle()
         {
+            int wersja = DostepnaWersja;
             try
             {
-                // Stary folder bywa zablokowany (Trener uruchomiony ze starej wersji ma go jako folder roboczy),
-                // wiec gdy nie da sie go usunac, bierzemy nowy folder obok
-                string folder = FolderAktualizacji;
-                try
-                {
-                    if (Directory.Exists(folder))
-                        Directory.Delete(folder, true);
-                }
-                catch (Exception)
-                {
-                    folder = FolderAktualizacji + "_" + DateTime.Now.ToString("yyyyMMddHHmmss");
-                }
-                SprzatnijStare(folder);
+                ZglosPostep(J.T("Pobieranie wersji ", "Downloading version ") + wersja + "...", 0.2);
+                byte[] exe = PobierzBajty(AdresWydan + _plikWydania);
+                string sha;
+                using (var h = System.Security.Cryptography.SHA256.Create())
+                    sha = string.Concat(h.ComputeHash(exe).Select(x => x.ToString("x2")));
+                if (sha != _shaWydania)
+                    throw new Exception("suma kontrolna sie nie zgadza");
+                if (exe.Length < 100000 || exe[0] != 'M' || exe[1] != 'Z')
+                    throw new Exception("pobrany plik nie jest programem");
+
+                string folder = FolderProgramu;
                 Directory.CreateDirectory(folder);
+                string nowy = Path.Combine(folder, "TrenerUstawki.nowy.exe");
+                string docelowy = Path.Combine(folder, "TrenerUstawki.exe");
+                File.WriteAllBytes(nowy, exe);
 
-                int nr = 0;
-                ZglosPostep("Pobieranie wersji " + DostepnaWersja + "...", 0);
-                foreach (var plik in _plikiDoPobrania)
-                {
-                    nr++;
-                    ZglosPostep("Pobieranie wersji " + DostepnaWersja + ": plik " + nr + " z " + _plikiDoPobrania.Count, 0.7 * nr / _plikiDoPobrania.Count);
-                    // Tylko proste nazwy plikow z repozytorium
-                    if (plik.Contains("..") || plik.Contains("/") || plik.Contains("\\") || plik.Contains(":"))
-                        continue;
-                    string tresc = Bohaterowie.Pobierz(Adres(plik));
-                    if (tresc.Length == 0)
-                        throw new Exception("pusty plik " + plik);
-                    // Pliki .bat musza miec konce linii Windows
-                    if (plik.EndsWith(".bat", StringComparison.OrdinalIgnoreCase))
-                        tresc = tresc.Replace("\r\n", "\n").Replace("\n", "\r\n");
-                    File.WriteAllText(Path.Combine(folder, plik), tresc, new UTF8Encoding(!plik.EndsWith(".bat", StringComparison.OrdinalIgnoreCase)));
-                }
-                string bat = Path.Combine(folder, "zbuduj.bat");
-                if (!File.Exists(bat))
-                    throw new Exception("brak zbuduj.bat w aktualizacji");
+                // Skrypt czeka, az Trener sie zamknie, podmienia program i uruchamia go ponownie.
+                // Gdy podmiana sie nie uda, uruchamia stara wersje.
+                string bat = Path.Combine(Path.GetTempPath(), "trener_aktualizacja.bat");
+                File.WriteAllText(bat,
+                    "@echo off\r\n" +
+                    "chcp 65001 >nul\r\n" +
+                    "cd /d \"" + folder + "\"\r\n" +
+                    "ping -n 4 127.0.0.1 >nul\r\n" +
+                    "taskkill /im TrenerUstawki.exe /f >nul 2>&1\r\n" +
+                    "ping -n 2 127.0.0.1 >nul\r\n" +
+                    "move /y \"" + nowy + "\" \"" + docelowy + "\" >nul\r\n" +
+                    "if errorlevel 1 (start \"\" \"" + docelowy + "\") else (start \"\" \"" + docelowy + "\" /zaktualizowano)\r\n" +
+                    "del \"%~f0\" >nul 2>&1\r\n", new UTF8Encoding(false));
 
-                Pliki.Loguj("Aktualizacja do wersji " + DostepnaWersja + " - budowanie");
-                Stan = "Instaluję wersję " + DostepnaWersja + "...";
-                ZglosPostep("Budowanie wersji " + DostepnaWersja + "... Trener uruchomi się ponownie za kilka sekund.", -1);
-                // zbuduj.bat w trybie cichym zamknie Trenera, zbuduje nowa wersje i ja uruchomi.
-                // Jesli skrypt skonczy sie, a Trener dalej dziala, to budowanie sie nie udalo.
-                var proces = Process.Start(new ProcessStartInfo("cmd.exe", "/c \"\"" + bat + "\" cicho\"")
+                Pliki.Loguj("Aktualizacja do wersji " + wersja + " - podmiana programu");
+                Stan = J.T("Instaluję wersję ", "Installing version ") + wersja + "...";
+                ZglosPostep(J.T("Instaluję wersję " + wersja + "... Trener uruchomi się ponownie za kilka sekund.", "Installing version " + wersja + "... Trener will restart in a few seconds."), -1);
+                Process.Start(new ProcessStartInfo("cmd.exe", "/c \"" + bat + "\"")
                 {
                     CreateNoWindow = true,
                     UseShellExecute = false,
                     WorkingDirectory = folder
                 });
-                int wersja = DostepnaWersja;
-                var straz = new Thread(() =>
-                {
-                    try
-                    {
-                        if (proces != null && !proces.WaitForExit(180000))
-                            Pliki.Loguj("Aktualizacja: budowanie trwa ponad 3 minuty");
-                    }
-                    catch (Exception) { }
-                    Nieudana(wersja, "budowanie nie powiodło się (szczegóły w blad_aktualizacji.txt)");
-                });
-                straz.IsBackground = true;
-                straz.Start();
+                // Zamknij Trenera (ikona przy zegarze znika porzadnie), skrypt uruchomi nowa wersje
+                var app = System.Windows.Application.Current;
+                if (app != null)
+                    app.Dispatcher.BeginInvoke(new Action(() => app.Shutdown()));
             }
             catch (Exception ex)
             {
                 Pliki.Loguj("Aktualizacje (instalacja): " + ex.Message);
-                Nieudana(DostepnaWersja, ex.Message);
+                Nieudana(wersja, ex.Message);
             }
-        }
-
-        private static void SprzatnijStare(string zostaw)
-        {
-            try
-            {
-                string rodzic = Path.GetDirectoryName(FolderAktualizacji);
-                foreach (var d in Directory.GetDirectories(rodzic, "aktualizacja_*"))
-                    if (!string.Equals(d, zostaw, StringComparison.OrdinalIgnoreCase))
-                        try { Directory.Delete(d, true); } catch (Exception) { }
-            }
-            catch (Exception) { }
         }
 
         private static void Nieudana(int wersja, string powod)

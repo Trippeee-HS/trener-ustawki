@@ -1,0 +1,34 @@
+name: Buduj Trenera
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  buduj:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kompilacja (csc z .NET Framework 4, jak u uzytkownika)
+        shell: cmd
+        run: |
+          set "FW=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319"
+          set "WPF=%FW%\WPF"
+          mkdir wynik
+          powershell -NoProfile -Command "$t=(Get-Content -LiteralPath 'ikona.txt') -join ''; [IO.File]::WriteAllBytes('wynik\ikona.ico',[Convert]::FromBase64String($t))"
+          "%FW%\csc.exe" /nologo /target:winexe /win32icon:wynik\ikona.ico /optimize+ /codepage:65001 /out:wynik\TrenerUstawki.exe /r:"%WPF%\PresentationFramework.dll" /r:"%WPF%\PresentationCore.dll" /r:"%WPF%\WindowsBase.dll" /r:"%FW%\System.Xaml.dll" /r:System.Core.dll /r:System.Xml.dll /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:"%FW%\System.Web.Extensions.dll" *.cs
+
+      - name: Suma kontrolna
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash wynik\TrenerUstawki.exe -Algorithm SHA256).Hash.ToLower()
+          "SHA256: $h"
+          Set-Content -Path wynik\sha256.txt -Value $h -NoNewline
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TrenerUstawki
+          path: |
+            wynik/TrenerUstawki.exe
+            wynik/sha256.txt
