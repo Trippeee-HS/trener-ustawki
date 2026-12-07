@@ -104,6 +104,10 @@ namespace TrenerUstawki
             if (Opinie.Wlaczone)
                 inne.Add(KafelekMenu("", J.T("Wyślij opinię", "Send feedback"), J.T("pomysły i błędy", "ideas and bugs"), Opinie.PokazOkno));
             inne.Add(KafelekMenu("", J.T("Dla znajomych", "For friends"), J.T("instalator na pulpicie", "installer on desktop"), Instalator.ZapiszInstalatorNaPulpicie));
+            inne.Add(KafelekMenu("", "Discord", J.T("pomoc, pomysły, duo", "help, ideas, duos"), () =>
+            {
+                try { System.Diagnostics.Process.Start("https://discord.gg/qeaTqXJJmU"); } catch (Exception) { }
+            }));
             inne.Add(KafelekMenu("", "trenerustawki.pl", J.T("strona programu", "program website"), () =>
             {
                 try { System.Diagnostics.Process.Start("https://trenerustawki.pl"); } catch (Exception) { }

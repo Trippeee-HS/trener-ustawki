@@ -14,7 +14,7 @@ namespace TrenerUstawki
     public static class Aktualizacje
     {
         // Numer tej wersji. Przy kazdym wydaniu zwiekszamy go tutaj i w wersja.txt w repozytorium.
-        public const int Wersja = 35;
+        public const int Wersja = 36;
 
         // Repozytorium z aktualizacjami ("wlasciciel/nazwa"). Puste = aktualizacje wylaczone.
         public const string Repo = "Trippeee-HS/trener-ustawki";
@@ -22,6 +22,7 @@ namespace TrenerUstawki
         // Lista zmian - najnowsza wersja na gorze. Pierwsza sekcja to "Co nowego" pokazywane po aktualizacji.
         public static readonly string[][] Zmiany =
         {
+            new[] { "36", "W menu Trenera jest kafelek Discord – serwer z pomocą, pomysłami i szukaniem partnera do duo" },
             new[] { "35", "Nowe menu Trenera – zwykłe okno z ustawieniami, statystykami i pełną wersją. Otwierasz je zębatką ⚙ na okienkach, skrótem na pulpicie albo kliknięciem ikony przy zegarze",
                     "Prawy klik na okienku Tempo też otwiera menu" },
             new[] { "34", "Nowa strona programu: trenerustawki.pl (stamtąd pobierzesz instalator i kupisz kod)" },
