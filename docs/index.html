@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trener Ustawki – trener i tracker do Hearthstone Battlegrounds</title>
+<meta name="description" content="Trener Ustawki to polski tracker i trener do Hearthstone Battlegrounds (Ustawka): kiedy podnieść poziom, jaki build grać, szanse walki i oceny bohaterów. Solo i duo, 2 gry za darmo.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Trener Ustawki">
+<meta property="og:url" content="https://trenerustawki.pl/">
+<meta property="og:title" content="Trener Ustawki – trener do Hearthstone Battlegrounds">
+<meta property="og:description" content="Podpowiada na żywo, kiedy podnieść poziom, jaki build grać i jakie masz szanse w walce. Solo i duo. 2 gry za darmo.">
+<meta property="og:image" content="https://trenerustawki.pl/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Trener Ustawki – podpowiedzi na ekranie w Hearthstone Battlegrounds">
+<meta property="og:locale" content="pl_PL">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Trener Ustawki – Battlegrounds Coach for Hearthstone">
+<meta name="twitter:description" content="Live tips: when to level up, which build to play, combat odds. Solo and duos.">
+<meta name="twitter:image" content="https://trenerustawki.pl/og.jpg">
+<meta name="theme-color" content="#0b0d16">
+<link rel="canonical" href="https://trenerustawki.pl/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Trener Ustawki","url":"https://trenerustawki.pl/","inLanguage":["pl","en"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Trener Ustawki","alternateName":"Battlegrounds Coach","description":"Tracker i trener do Hearthstone Battlegrounds: kiedy podnieść poziom, jaki build grać, szanse walki i oceny bohaterów. Solo i duo.","url":"https://trenerustawki.pl/","image":"https://trenerustawki.pl/og.jpg","screenshot":["https://trenerustawki.pl/zrzut-karczma.jpg","https://trenerustawki.pl/zrzut-walka.jpg","https://trenerustawki.pl/zrzut-build.jpg"],"applicationCategory":"GameApplication","applicationSubCategory":"Hearthstone Battlegrounds tracker","operatingSystem":"Windows 10, Windows 11","inLanguage":["pl","en"],"fileSize":"0.4MB","downloadUrl":"https://kody.trenerustawki.workers.dev/pobierz","isAccessibleForFree":false,"offers":[{"@type":"Offer","price":"20.00","priceCurrency":"PLN","url":"https://trenerustawki.pl/#cena","availability":"https://schema.org/InStock"},{"@type":"Offer","price":"4.99","priceCurrency":"USD","url":"https://trenerustawki.pl/#cena","availability":"https://schema.org/InStock"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Czym jest Trener Ustawki?","acceptedAnswer":{"@type":"Answer","text":"To lekki tracker i trener do Hearthstone Battlegrounds (Ustawki) na Windows. Działa obok gry jak nakładka: podpowiada, kiedy podnieść poziom karczmy i co kupić, jaki build pasuje do lobby, liczy szanse każdej walki i pokazuje statystyki bohaterów. Solo i duo, po polsku i po angielsku."}},{"@type":"Question","name":"Czy to bezpieczne dla mojego konta?","acceptedAnswer":{"@type":"Answer","text":"Trener nie zmienia plików gry, nie wpływa na rozgrywkę i niczego nie klika za Ciebie. Czyta tylko plik logu, który Hearthstone zapisuje na Twoim dysku – tak jak popularne trackery."}},{"@type":"Question","name":"Windows pokazuje „System Windows ochronił ten komputer”.","acceptedAnswer":{"@type":"Answer","text":"To normalne przy programach bez płatnego podpisu. Kliknij „Więcej informacji”, a potem „Uruchom mimo to”."}},{"@type":"Question","name":"Gdzie szukać pomocy?","acceptedAnswer":{"@type":"Answer","text":"Na naszym Discordzie: discord.gg/qeaTqXJJmU (kanały #pomoc i #zgłoś-błąd) albo mailowo: kontakt@trenerustawki.pl."}},{"@type":"Question","name":"Czy to abonament?","acceptedAnswer":{"@type":"Answer","text":"Nie. Płacisz 20 zł jeden raz i to wszystko – bez miesięcznych opłat i bez odnawiania. Przyszłe aktualizacje dostajesz za darmo."}},{"@type":"Question","name":"Co dostaję po zakupie?","acceptedAnswer":{"@type":"Answer","text":"Kod licencyjny – od razu na stronie i na e-mail (zwykle w ciągu kilku minut). Po wpisaniu kodu wszystkie funkcje działają bez limitu gier, razem z przyszłymi aktualizacjami."}},{"@type":"Question","name":"Skąd są oceny bohaterów i buildów?","acceptedAnswer":{"@type":"Answer","text":"Z publicznych statystyk społeczności Hearthstone, odświeżanych co 12 godzin. Szanse walki liczy własny symulator Trenera."}},{"@type":"Question","name":"Czy działa w duo?","acceptedAnswer":{"@type":"Answer","text":"Tak – szanse walki, podpowiedzi dla partnera i osobne statystyki duo."}},{"@type":"Question","name":"Jak odinstalować?","acceptedAnswer":{"@type":"Answer","text":"Otwórz menu Trenera (zębatka ⚙ albo skrót na pulpicie) → „Odinstaluj…” na dole."}}]}</script>
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --tlo:#0b0d16; --szklo:rgba(18,21,36,.86); --ramka:rgba(201,162,39,.38);
+    --zloto:#e8c04a; --tekst:#eceef5; --szary:#9aa0b6; --zielony:#5cc77a; --niebieski:#8fc1ff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;min-width:0}
+  html{scroll-behavior:smooth;scroll-padding-top:72px}
+  html[lang=pl] .en, html[lang=en] .pl{display:none!important}
+  body{font-family:Inter,"Segoe UI",system-ui,sans-serif;color:var(--tekst);line-height:1.6;overflow-x:clip;
+       background:radial-gradient(1200px 700px at 75% -10%,#2a1f4d 0%,transparent 60%),
+                  radial-gradient(900px 600px at -10% 30%,#1d2a4a 0%,transparent 55%),var(--tlo);}
+  a{color:var(--zloto);text-decoration:none}
+  .w{max-width:1120px;margin:0 auto;padding:0 24px}
+  h1,h2,h3{font-family:Cinzel,"Palatino Linotype",Georgia,serif;letter-spacing:.02em;text-wrap:balance}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  nav{position:sticky;top:0;z-index:10;background:rgba(11,13,22,.8);backdrop-filter:blur(10px);border-bottom:1px solid rgba(201,162,39,.18)}
+  nav .w{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
+  .logo{display:flex;align-items:center;gap:10px;font-family:Cinzel,serif;font-weight:700;color:var(--zloto);font-size:18px;white-space:nowrap}
+  .logo img{width:34px;height:34px}
+  .logo span small{display:block;font-family:Inter,system-ui,sans-serif;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--szary);margin-top:1px}
+  html[lang=pl] .logo span small{display:none}
+  .linki{display:flex;align-items:center;gap:22px}
+  .linki a{color:var(--szary);font-size:14px;font-weight:500}
+  .linki a:hover{color:var(--tekst)}
+  .jezyk{display:flex;border:1px solid var(--ramka);border-radius:8px;overflow:hidden}
+  .jezyk button{background:none;border:0;color:var(--szary);font:600 13px Inter,sans-serif;padding:7px 11px;cursor:pointer;min-height:36px}
+  html[lang=pl] .jezyk .bpl, html[lang=en] .jezyk .ben{background:rgba(232,192,74,.16);color:var(--zloto)}
+  .hero{padding:72px 0 40px;display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center}
+  .znaczek{display:inline-block;border:1px solid var(--ramka);color:var(--zloto);border-radius:20px;padding:4px 12px;font-size:13px;font-weight:600;margin-bottom:18px;background:rgba(232,192,74,.06)}
+  .hero h1{font-size:clamp(34px,5vw,52px);line-height:1.08;color:#fff;margin-bottom:18px}
+  .hero h1 span{color:var(--zloto)}
+  .lead{font-size:18px;color:#c9cde0;max-width:520px;margin-bottom:28px}
+  .przyciski{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:10px;padding:14px 26px;border-radius:12px;font-weight:700;font-size:16px;transition:transform .15s,box-shadow .15s;min-height:48px}
+  .btn-zloty{background:linear-gradient(180deg,#f3d26a,#c99a2e);color:#1a1405;box-shadow:0 8px 30px rgba(232,192,74,.25)}
+  .btn-zloty:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(232,192,74,.35)}
+  .btn-ciemny{border:1px solid var(--ramka);color:var(--tekst);background:rgba(255,255,255,.03)}
+  .btn-ciemny:hover{background:rgba(255,255,255,.07)}
+  .drobne{font-size:13px;color:var(--szary);margin-top:14px}
+  .ekran{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--ramka);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .ekran img{display:block;width:100%;height:auto}
+  .ekran .podpis{position:absolute;left:12px;bottom:12px;right:12px;width:fit-content;background:rgba(11,13,22,.85);border:1px solid var(--ramka);padding:6px 10px;border-radius:8px;font-size:12px;color:var(--szary)}
+  .liczby{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:30px 0 60px}
+  .kafel{background:var(--szklo);border:1px solid rgba(201,162,39,.2);border-radius:14px;padding:18px;text-align:center}
+  .kafel b{display:block;font-size:26px;color:var(--zloto);font-family:Cinzel,serif}
+  .kafel span{font-size:13px;color:var(--szary)}
+  section{padding:56px 0}
+  .tytul{text-align:center;margin-bottom:38px}
+  .tytul h2{font-size:clamp(26px,3.4vw,34px);color:#fff;margin-bottom:10px}
+  .tytul p{color:var(--szary);max-width:640px;margin:0 auto}
+  .siatka{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+  .karta{background:linear-gradient(180deg,rgba(22,25,42,.92),rgba(13,15,26,.92));border:1px solid rgba(201,162,39,.22);border-radius:16px;padding:22px;transition:border-color .2s,transform .2s}
+  .karta:hover{border-color:rgba(232,192,74,.55);transform:translateY(-3px)}
+  .karta .ik{width:42px;height:42px;border-radius:10px;display:grid;place-items:center;margin-bottom:14px;background:rgba(232,192,74,.1);border:1px solid rgba(232,192,74,.3);color:var(--zloto)}
+  .karta .ik svg{width:22px;height:22px}
+  .karta h3{font-size:17px;color:var(--zloto);margin-bottom:8px}
+  .karta p{font-size:14.5px;color:#c3c7d8}
+  .podwojny{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center}
+  .lista li{list-style:none;padding:9px 0 9px 30px;position:relative;color:#d3d6e4;border-bottom:1px solid rgba(255,255,255,.05)}
+  .lista li::before{content:"◆";position:absolute;left:4px;top:9px;color:var(--zloto);font-size:13px}
+  .kroki{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;counter-reset:k}
+  .krok{position:relative;background:var(--szklo);border:1px solid rgba(201,162,39,.2);border-radius:16px;padding:26px 22px 22px}
+  .krok::before{counter-increment:k;content:counter(k);position:absolute;top:-16px;left:20px;width:34px;height:34px;border-radius:50%;
+               background:linear-gradient(180deg,#f3d26a,#c99a2e);color:#1a1405;font-weight:800;display:grid;place-items:center;font-family:Cinzel,serif}
+  .krok h3{font-size:16px;margin-bottom:6px;color:#fff}
+  .krok p{font-size:14.5px;color:#c3c7d8}
+  /* cennik */
+  .cennik{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:22px;align-items:stretch}
+  .plan{background:var(--szklo);border:1px solid rgba(201,162,39,.25);border-radius:18px;padding:28px}
+  .plan.glowny{border-color:var(--zloto);background:linear-gradient(180deg,rgba(60,46,18,.45),rgba(18,21,36,.9));box-shadow:0 20px 60px rgba(232,192,74,.12)}
+  .plan h3{font-size:20px;color:#fff;margin-bottom:6px}
+  .promo{margin:12px 0 4px;padding:10px 12px;border-radius:10px;background:rgba(92,199,122,.10);border:1px solid rgba(92,199,122,.45);color:#d9f3e0;font-size:14px;line-height:1.45}
+  .promo b{color:var(--zielony);letter-spacing:.04em}
+  .cena{font-family:Cinzel,serif;font-size:44px;color:var(--zloto);line-height:1.1;margin:10px 0 2px;white-space:nowrap}
+  .cena small{font-size:18px;color:var(--szary);font-family:Inter,sans-serif}
+  .plan ul{margin:16px 0 22px}
+  .plan li{list-style:none;padding:6px 0 6px 26px;position:relative;color:#d3d6e4;font-size:15px}
+  .plan li::before{content:"✓";position:absolute;left:2px;color:var(--zielony);font-weight:700}
+  .zakup{margin-top:14px;padding:14px 16px;border-radius:12px;background:rgba(255,255,255,.04);border:1px dashed rgba(201,162,39,.35);font-size:14px;color:#c9cde0}
+  .zakup ol{margin:6px 0 0 18px}
+  /* plany */
+  .plany{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+  .kol h3{font-size:15px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+  .kol h3 i{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .zad{background:var(--szklo);border:1px solid rgba(201,162,39,.18);border-radius:12px;padding:14px 16px;margin-bottom:12px}
+  .zad b{display:block;color:#fff;font-size:15px;margin-bottom:3px}
+  .zad span{font-size:13.5px;color:#b9bdd0}
+  .faq{max-width:780px;margin:0 auto}
+  details{background:var(--szklo);border:1px solid rgba(201,162,39,.2);border-radius:12px;margin-bottom:12px;padding:16px 20px}
+  summary{cursor:pointer;font-weight:600;color:#fff;list-style:none;min-height:24px}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";float:right;color:var(--zloto);font-size:20px;line-height:1}
+  details[open] summary::after{content:"–"}
+  details p{margin-top:10px;color:#c3c7d8;font-size:15px}
+  footer{border-top:1px solid rgba(201,162,39,.15);padding:28px 0 40px;color:var(--szary);font-size:13px}
+  footer .w{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+  footer p{max-width:620px}
+  .galeria{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+  .galeria figure{margin:0;background:var(--karta,#141726);border:1px solid var(--ramka);border-radius:14px;overflow:hidden}
+  .galeria img{display:block;width:100%;height:auto;cursor:zoom-in}
+  .galeria figcaption{padding:12px 14px 14px;color:var(--szary);font-size:14px;line-height:1.5}
+  .galeria figcaption b{color:#fff;display:block;font-size:15px;margin-bottom:2px}
+  .galeria .para{display:flex;gap:10px;padding:10px;background:#0b0d16;justify-content:center}
+  .galeria .para img{width:auto;height:380px;max-width:48%;object-fit:contain;border-radius:8px}
+  .powieksz{cursor:zoom-in}
+  #lupa{position:fixed;inset:0;background:rgba(5,6,12,.92);display:none;align-items:center;justify-content:center;z-index:50;padding:20px;cursor:zoom-out}
+  #lupa img{max-width:100%;max-height:100%;border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.7)}
+  @media (max-width:900px){.galeria{grid-template-columns:minmax(0,1fr)}.galeria .para img{height:300px}}
+  @media (max-width:900px){
+    .hero,.podwojny,.cennik{grid-template-columns:minmax(0,1fr)}.hero{padding-top:44px}
+    .siatka,.kroki,.plany{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .liczby{grid-template-columns:repeat(2,minmax(0,1fr))}.linki a{display:none}
+  }
+  @media (max-width:600px){.siatka,.kroki,.plany{grid-template-columns:minmax(0,1fr)}.logo span{display:none}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="w">
+    <a class="logo" href="#"><img src="ikona.png" alt=""><span>Trener Ustawki<small class="en">Battlegrounds Coach</small></span></a>
+    <div class="linki">
+      <a href="#funkcje"><span class="pl">Funkcje</span><span class="en">Features</span></a>
+      <a href="#galeria"><span class="pl">Galeria</span><span class="en">Gallery</span></a>
+      <a href="#cena"><span class="pl">Cena</span><span class="en">Pricing</span></a>
+      <a href="#plany"><span class="pl">Plany</span><span class="en">Roadmap</span></a>
+      <a href="#faq">FAQ</a>
+      <a href="https://discord.gg/qeaTqXJJmU" target="_blank" rel="noopener">Discord</a>
+      <div class="jezyk" role="group" aria-label="Język / Language">
+        <button class="bpl" type="button" data-lang="pl">PL</button>
+        <button class="ben" type="button" data-lang="en">EN</button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<header class="w hero">
+  <div>
+    <span class="znaczek"><span class="pl">Hearthstone Battlegrounds · solo i duo</span><span class="en">Hearthstone Battlegrounds · solo & duos</span></span>
+    <h1 class="pl">Graj Ustawkę <span>mądrzej</span>, nie dłużej.</h1>
+    <h1 class="en">Play Battlegrounds <span>smarter</span>, not longer.</h1>
+    <p class="lead pl">Trener podpowiada nad grą, kiedy podnieść poziom, jaki build grać i co kupić. Pokazuje szanse każdej walki i ostrzega, gdy coś przegapisz. Wszystko w jednej lekkiej aplikacji.</p>
+    <p class="lead en">Trener Ustawki – your Battlegrounds coach – tells you, right over the game, when to level up, which build to play and what to buy. It shows the odds of every fight and warns you when you miss something. All in one lightweight app.</p>
+    <div class="przyciski">
+      <a class="btn btn-zloty" href="#pobierz">⬇ <span class="pl">Wypróbuj za darmo</span><span class="en">Try it free</span></a>
+      <a class="btn btn-ciemny" href="#cena"><span class="pl">Pełna wersja – 20 zł raz</span><span class="en">Full version – $4.99 once</span></a>
+    </div>
+    <p class="drobne"><span class="pl">2 Ustawki za darmo · bez abonamentu · Windows 10 / 11 · aktualizuje się sam</span><span class="en">2 free games · no subscription · Windows 10 / 11 · updates itself</span></p>
+  </div>
+  <div class="ekran">
+    <img src="zrzut-karczma.jpg" class="powieksz" width="1600" height="900" alt="Trener Ustawki w trakcie gry / Trener Ustawki during a game">
+    <div class="podpis"><span class="pl">Okienka trzymają się krawędzi i nie zasłaniają gry</span><span class="en">The windows stay at the edges and never cover the game</span></div>
+  </div>
+</header>
+
+<div class="w">
+  <div class="liczby">
+    <div class="kafel"><b>2</b><span class="pl">darmowe Ustawki na start</span><span class="en">free games to start</span></div>
+    <div class="kafel"><b>400 KB</b><span class="pl">cały program</span><span class="en">the whole app</span></div>
+    <div class="kafel"><b>solo + duo</b><span class="pl">osobne statystyki</span><span class="en">separate stats</span></div>
+    <div class="kafel"><b>PL · EN</b><span class="pl">polski i angielski</span><span class="en">Polish and English</span></div>
+  </div>
+</div>
+
+<section id="funkcje">
+  <div class="w">
+    <div class="tytul">
+      <h2 class="pl">Wszystko w jednej aplikacji</h2><h2 class="en">Everything in one app</h2>
+      <p class="pl">Bez przełączania się między trzema programami. Trener czyta log gry i pokazuje tylko to, co ważne w danej chwili.</p>
+      <p class="en">No juggling three programs. The coach reads the game log and shows only what matters right now.</p>
+    </div>
+    <div class="siatka" id="siatka"></div>
+  </div>
+</section>
+
+<section>
+  <div class="w podwojny">
+    <div class="ekran"><img src="zrzut-walka.jpg" width="1090" height="1076" alt="Okienko walki z szansami / Combat window with odds" class="powieksz"></div>
+    <div>
+      <h2 class="pl" style="font-size:30px;margin-bottom:14px">Bez spoilerów i bez zasłaniania gry</h2>
+      <h2 class="en" style="font-size:30px;margin-bottom:14px">No spoilers, nothing covering the game</h2>
+      <ul class="lista pl">
+        <li>Wynik walki pokazuje się dopiero po animacji. Trener nie zdradzi, że przegrałeś, zanim to zobaczysz.</li>
+        <li>Okienka są w wolnych miejscach ekranu i można je zablokować kłódką. Zębatka ⚙ otwiera menu Trenera.</li>
+        <li>Na czas walki chowa się wszystko, co zbędne.</li>
+        <li>Nowe wersje instalują się same między grami.</li>
+      </ul>
+      <ul class="lista en">
+        <li>Fight results appear only after the animation – the coach won't tell you that you lost before you see it.</li>
+        <li>Windows sit in free screen space and can be locked in place. The ⚙ gear opens the app menu.</li>
+        <li>Everything unnecessary hides during combat.</li>
+        <li>New versions install themselves between games.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="galeria">
+  <div class="w">
+    <div class="tytul">
+      <h2 class="pl">Zobacz, jak to wygląda w grze</h2><h2 class="en">See it in a real game</h2>
+      <p class="pl">Prawdziwe zrzuty z Ustawki. Kliknij, żeby powiększyć.</p>
+      <p class="en">Real Battlegrounds screenshots. Click to enlarge.</p>
+    </div>
+    <div class="galeria">
+      <figure><img src="zrzut-bohater.jpg" width="1600" height="900" loading="lazy" alt="Wybór bohatera / Hero choice">
+        <figcaption><b class="pl">Wybór bohatera</b><b class="en">Hero choice</b><span class="pl">Nad każdym portretem średnie miejsce i najlepsze plemiona dla tego lobby.</span><span class="en">Average place and best tribes for this lobby above every portrait.</span></figcaption></figure>
+      <figure><img src="zrzut-start.jpg" width="1600" height="900" loading="lazy" alt="Pierwsze tury / Early turns">
+        <figcaption><b class="pl">Pierwsze tury</b><b class="en">Early turns</b><span class="pl">Złota strzałka mówi, kiedy ulepszyć karczmę, a gwiazdka wskazuje najlepszy zakup. Po prawej buildy pasujące do lobby.</span><span class="en">The gold arrow tells you when to level up and the star marks the best buy. Builds that fit the lobby on the right.</span></figcaption></figure>
+      <figure><img src="zrzut-build.jpg" width="1600" height="900" loading="lazy" alt="Zbieranie buildu / Building your comp">
+        <figcaption><b class="pl">Zbieranie buildu</b><b class="en">Building your comp</b><span class="pl">Znaczki „do buildu” nad kartami w karczmie, lista kluczowych kart i podpowiedź, ile brakuje do potrojenia.</span><span class="en">“For build” tags over tavern cards, the list of key cards and how many copies you need for a triple.</span></figcaption></figure>
+      <figure><div class="para"><img src="zrzut-rywal.jpg" width="501" height="893" loading="lazy" alt="Plansza rywala / Rival board"><img src="zrzut-menu.jpg" width="528" height="872" loading="lazy" alt="Menu Trenera / Trener Ustawki menu"></div>
+        <figcaption><b class="pl">Plansze rywali i menu</b><b class="en">Rival boards and the menu</b><span class="pl">Najedź na gracza na tablicy, żeby zobaczyć jego ostatnią planszę. Wszystkie ustawienia masz w jednym, prostym menu.</span><span class="en">Hover a player on the leaderboard to see their last board. All settings live in one simple menu.</span></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="cena">
+  <div class="w">
+    <div class="tytul">
+      <h2 class="pl">Płacisz raz. Bez abonamentu.</h2><h2 class="en">Pay once. No subscription.</h2>
+      <p class="pl">Najpierw sprawdź za darmo, jak działa. Potem kupujesz raz i masz spokój – żadnych miesięcznych opłat, odnawiania ani ukrytych kosztów. Pełna wersja i wszystkie przyszłe aktualizacje zostają z Tobą.</p>
+      <p class="en">Try it free first. Then buy once and you're set – no monthly fees, no renewals, no hidden costs. The full version and all future updates stay yours.</p>
+    </div>
+    <div class="cennik">
+      <div class="plan" id="pobierz">
+        <h3 class="pl">Okres próbny</h3><h3 class="en">Free trial</h3>
+        <div class="cena">0 <small class="pl">zł</small><small class="en">$</small></div>
+        <ul class="pl"><li>2 pełne Ustawki ze wszystkimi funkcjami</li><li>Bez rejestracji i bez karty</li><li>Instalacja jednym plikiem</li></ul>
+        <ul class="en"><li>2 full games with every feature</li><li>No sign-up, no card</li><li>One-file install</li></ul>
+        <a class="btn btn-ciemny" href="https://kody.trenerustawki.workers.dev/pobierz" download>⬇ <span class="pl">Pobierz instalator</span><span class="en">Download installer</span></a>
+        <p class="drobne"><span class="pl">Windows 10 / 11 · 0,4 MB</span><span class="en">Windows 10 / 11 · 0.4 MB</span></p>
+      </div>
+      <div class="plan glowny" id="kup">
+        <h3 class="pl">Pełna wersja</h3><h3 class="en">Full version</h3>
+        <div class="cena"><span class="pl">20 zł</span><span class="en">$4.99</span> <small class="pl">jednorazowo</small><small class="en">one-time</small></div>
+        <div class="promo"><b>🎁 START25</b> <span class="pl">– na start −25% (15 zł) dla pierwszych 20 osób. Kod wpisze się sam na stronie płatności.</span><span class="en">– launch offer: 25% off ($3.75) for the first 20 buyers. The code is applied automatically at checkout.</span></div>
+        <ul class="pl"><li><b>Płacisz raz – bez abonamentu</b></li><li>Wszystkie funkcje bez limitu gier</li><li>Wszystkie przyszłe aktualizacje w cenie</li><li>Solo i duo, polski i angielski</li></ul>
+        <ul class="en"><li><b>Pay once – no subscription</b></li><li>Every feature, unlimited games</li><li>All future updates included</li><li>Solo and duos, Polish and English</li></ul>
+        <a class="btn btn-zloty" id="kupLink" href="https://kody.trenerustawki.workers.dev/kup?z=www" target="_blank" rel="noopener"><span class="pl">Kup – BLIK, karta, PayPal</span><span class="en">Buy – card, PayPal, BLIK</span></a>
+        <div class="zakup">
+          <b class="pl">Jak to działa:</b><b class="en">How it works:</b>
+          <ol class="pl"><li>Zapłać BLIK-iem, kartą, PayPalem lub Revolutem i podaj swój e-mail.</li><li>Kod licencyjny zobaczysz od razu po zapłacie, a na e-mail przyjdzie zwykle w ciągu kilku minut.</li><li>W Trenerze otwórz menu (zębatka ⚙ na okienku albo skrót na pulpicie) → „Pełna wersja / wpisz kod”.</li></ol>
+          <ol class="en"><li>Pay by card, PayPal, Revolut Pay or BLIK and enter your e-mail.</li><li>You see your license code right after paying, and it arrives by e-mail, usually within a few minutes.</li><li>In Trener Ustawki, open the menu (⚙ gear on a window or the desktop shortcut) → “Full version / enter code”.</li></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="w">
+    <div class="tytul"><h2 class="pl">Trzy kroki do pierwszej gry</h2><h2 class="en">Three steps to your first game</h2></div>
+    <div class="kroki">
+      <div class="krok"><h3 class="pl">Pobierz jeden plik</h3><h3 class="en">Download one file</h3>
+        <p class="pl">Instalator waży mniej niż zdjęcie z telefonu.</p><p class="en">The installer is smaller than a phone photo.</p></div>
+      <div class="krok"><h3 class="pl">Uruchom i kliknij „Tak”</h3><h3 class="en">Run it and click “Yes”</h3>
+        <p class="pl">Trener sam się zainstaluje, doda skrót i włączy zapis logu w Hearthstonie.</p><p class="en">The app installs itself, adds a shortcut and enables Hearthstone logging.</p></div>
+      <div class="krok"><h3 class="pl">Graj Ustawkę</h3><h3 class="en">Play Battlegrounds</h3>
+        <p class="pl">Okienka pojawią się same, gdy wejdziesz do gry.</p><p class="en">The windows appear by themselves when you join a game.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="plany">
+  <div class="w">
+    <div class="tytul">
+      <h2 class="pl">Plany rozwoju</h2><h2 class="en">Roadmap</h2>
+      <p class="pl">Trener rozwija się co tydzień. Masz pomysł? Napisz na naszym <a href="https://discord.gg/qeaTqXJJmU" target="_blank" rel="noopener">Discordzie</a> w kanale #pomysły.</p>
+      <p class="en">Trener Ustawki improves every week. Have an idea? Post it on our <a href="https://discord.gg/qeaTqXJJmU" target="_blank" rel="noopener">Discord</a> in #pomysły.</p>
+    </div>
+    <div class="plany" id="plan"></div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="w">
+    <div class="tytul"><h2 class="pl">Pytania</h2><h2 class="en">Questions</h2></div>
+    <div class="faq" id="faqLista"></div>
+  </div>
+</section>
+
+<footer>
+  <div class="w">
+    <div>© 2026 Trener Ustawki · <a href="https://discord.gg/qeaTqXJJmU" target="_blank" rel="noopener">Discord</a> · <a href="regulamin.html"><span class="pl">Regulamin</span><span class="en">Terms</span></a> · <a href="prywatnosc.html"><span class="pl">Prywatność</span><span class="en">Privacy</span></a></div>
+    <p class="pl">Trener Ustawki nie jest powiązany z Blizzard Entertainment. Hearthstone® jest znakiem towarowym Blizzard Entertainment, Inc. Prywatność: Trener nie wysyła żadnych danych o Tobie ani Twoich grach – pobiera tylko publiczne statystyki i aktualizacje. Wysyłana jest wyłącznie opinia, którą sam napiszesz.</p>
+    <p class="en">Trener Ustawki is not affiliated with Blizzard Entertainment. Hearthstone® is a trademark of Blizzard Entertainment, Inc. Privacy: Trener sends no data about you or your games – it only downloads public statistics and updates. The only thing sent is feedback you write yourself.</p>
+  </div>
+</footer>
+
+<script>
+{
+  // Link do platnosci (Stripe Payment Link)
+  const LINK_PLATNOSCI = "https://kody.trenerustawki.workers.dev/kup?z=www";  // serwer -> Stripe (z kodem promocyjnym)
+  const ik = {
+    poziom:'<path d="M12 4l7 8h-4v8H9v-8H5z"/>', walka:'<path d="M4 20l7-7M14 4l6 6-9 9-3-3zM4 14l6 6"/>',
+    build:'<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>', korona:'<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',
+    gwiazda:'<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.3L12 17.3 6.5 20.4l1-6.3L3 9.7l6.2-.9z"/>', oko:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    duo:'<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 20c0-4 3-6 6-6s6 2 6 6M10 20c0-4 3-6 6-6s6 2 6 6"/>',
+    ustaw:'<path d="M4 7h11M15 4l3 3-3 3M20 17H9M9 14l-3 3 3 3"/>', staty:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'
+  };
+  const funkcje = [
+    ['poziom','Kiedy podnieść poziom','When to level up','Plan poziomów na każdą turę, koszt ulepszenia i złota strzałka nad przyciskiem.','A tier plan for every turn, upgrade cost and a gold arrow over the button.'],
+    ['walka','Szanse walki','Combat odds','Wygrana, remis i porażka przed walką plus szansa eliminacji. Symulator uczy się kart z Twoich gier.','Win, tie and loss odds before combat plus lethal chance. The simulator learns cards from your games.'],
+    ['build','Buildy jak w HDT','Builds like HDT','Aktualne kompozycje z ocenami S/A/B dopasowane do plemion w lobby, oznaczone w karczmie.','Current comps with S/A/B ratings matched to the lobby tribes, marked in the tavern.'],
+    ['korona','Wybór bohatera','Hero pick','Średnie miejsce i najlepsze plemiona każdego bohatera nad portretami.','Average placement and best tribes for each hero, shown above the portraits.'],
+    ['gwiazda','Najlepszy zakup i oceny wyborów','Best buy & choice ratings','Gwiazdka na najlepszej karcie w pierwszych turach i ocena opcji przy czasoskocznej karczmie.','A star on the best card in early turns and ratings for timewarped tavern choices.'],
+    ['oko','Plansze rywali','Opponent boards','Najedź na gracza na tablicy i zobacz jego ostatnią planszę oraz wzmocnienia plemion.','Hover a player on the leaderboard to see their last board and tribe buffs.'],
+    ['duo','Tryb duo','Duos mode','Co zbiera partner i które karty warto mu podać – ze strzałkami w karczmie.','What your partner collects and which cards to pass – with arrows in the tavern.'],
+    ['ustaw','Ustawienie stronników','Minion order','Numery na planszy pokazują, jak przestawić stronników, żeby zwiększyć szanse.','Numbers on your board show how to reorder minions for better odds.'],
+    ['staty','Statystyki i sesja','Stats & session','Historia gier, średnie miejsce, tempo poziomów i bilans MMR w sesji.','Game history, average placement, leveling pace and session MMR balance.']
+  ];
+  document.getElementById('siatka').innerHTML = funkcje.map(f =>
+    `<div class="karta"><div class="ik"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${ik[f[0]]}</svg></div>
+     <h3><span class="pl">${f[1]}</span><span class="en">${f[2]}</span></h3><p class="pl">${f[3]}</p><p class="en">${f[4]}</p></div>`).join('');
+
+  const kolumny = [
+    ['Gotowe','Done','#5cc77a',[
+      ['Wersja angielska','English version','Cała aplikacja po polsku i angielsku.','The whole app in Polish and English.'],
+      ['Nauka efektów walki','Learning combat effects','Symulator uczy się efektów kart z Twoich gier.','The simulator learns card effects from your games.'],
+      ['Instalator jednym plikiem','One-file installer','Instalacja i aktualizacje bez żadnej konfiguracji.','Install and updates with zero setup.']]],
+    ['W trakcie','In progress','#e8c04a',[
+      ['Dokładniejszy symulator','More accurate simulator','Więcej mechanik: początek walki, aury, efekty przyzwań.','More mechanics: start of combat, auras, summon effects.'],
+      ['Statystyki duo z partnerem','Duo stats with your partner','Wspólna historia gier waszej drużyny.','Shared game history for your team.']]],
+    ['W planach','Planned','#8fc1ff',[
+      ['Tryb standardowy','Standard mode','Tracker talii do zwykłych gier: karty w talii, szanse dobrania, karty rywala.','Deck tracker for constructed: cards left, draw odds, opponent cards.'],
+      ['Arena','Arena','Podpowiedzi przy draftowaniu talii na Arenie.','Tips while drafting your Arena deck.'],
+      ['Własny wygląd okienek','Custom window look','Wybór kolorów, wielkości i przezroczystości.','Choose colors, size and transparency.']]]
+  ];
+  document.getElementById('plan').innerHTML = kolumny.map(k =>
+    `<div class="kol"><h3><i style="background:${k[2]}"></i><span class="pl">${k[0]}</span><span class="en">${k[1]}</span></h3>` +
+    k[3].map(z => `<div class="zad"><b><span class="pl">${z[0]}</span><span class="en">${z[1]}</span></b><span class="pl">${z[2]}</span><span class="en">${z[3]}</span></div>`).join('') + '</div>').join('');
+
+  const faq = [
+    ['Czym jest Trener Ustawki?','What is Trener Ustawki?',
+     'To lekki tracker i trener do Hearthstone Battlegrounds (Ustawki) na Windows. Działa obok gry jak nakładka: podpowiada, kiedy podnieść poziom karczmy i co kupić, jaki build pasuje do lobby, liczy szanse każdej walki i pokazuje statystyki bohaterów. Solo i duo, po polsku i po angielsku.',
+     'The name is Polish for <i>Battlegrounds Coach</i> (“Ustawka” is the Polish name of the Battlegrounds mode). It is a lightweight Hearthstone Battlegrounds tracker and coach for Windows. It runs next to the game as an overlay: it tells you when to level up your tavern and what to buy, which build fits your lobby, calculates the odds of every fight and shows hero stats. Solo and duos, in Polish and English.'],
+    ['Czy to bezpieczne dla mojego konta?','Is it safe for my account?',
+     'Trener nie zmienia plików gry, nie wpływa na rozgrywkę i niczego nie klika za Ciebie. Czyta tylko plik logu, który Hearthstone zapisuje na Twoim dysku – tak jak popularne trackery.',
+     'The app does not modify game files, does not affect gameplay and never clicks for you. It only reads the log file Hearthstone writes on your disk – just like popular trackers.'],
+    ['Windows pokazuje „System Windows ochronił ten komputer”.','Windows says “Windows protected your PC”.',
+     'To normalne przy programach bez płatnego podpisu. Kliknij „Więcej informacji”, a potem „Uruchom mimo to”.',
+     'This is normal for programs without a paid signature. Click “More info”, then “Run anyway”.'],
+    ['Gdzie szukać pomocy?','Where can I get help?',
+     'Na naszym Discordzie: <a href="https://discord.gg/qeaTqXJJmU" target="_blank" rel="noopener">discord.gg/qeaTqXJJmU</a> (kanały #pomoc i #zgłoś-błąd) albo mailowo: kontakt@trenerustawki.pl.',
+     'On our Discord: <a href="https://discord.gg/qeaTqXJJmU" target="_blank" rel="noopener">discord.gg/qeaTqXJJmU</a> (#english, #pomoc) or by e-mail: kontakt@trenerustawki.pl.'],
+    ['Czy to abonament?','Is it a subscription?',
+     'Nie. Płacisz 20 zł jeden raz i to wszystko – bez miesięcznych opłat i bez odnawiania. Przyszłe aktualizacje dostajesz za darmo.',
+     'No. You pay $4.99 once and that\'s it – no monthly fees and no renewals. Future updates are free.'],
+    ['Co dostaję po zakupie?','What do I get after buying?',
+     'Kod licencyjny – od razu na stronie i na e-mail (zwykle w ciągu kilku minut). Po wpisaniu kodu wszystkie funkcje działają bez limitu gier, razem z przyszłymi aktualizacjami.',
+     'A license code – right away on screen and by e-mail (usually within a few minutes). Once entered, every feature works with unlimited games, including future updates.'],
+    ['Skąd są oceny bohaterów i buildów?','Where do hero and build ratings come from?',
+     'Z publicznych statystyk społeczności Hearthstone, odświeżanych co 12 godzin. Szanse walki liczy własny symulator Trenera.',
+     'From public Hearthstone community statistics, refreshed every 12 hours. Combat odds come from the app\'s own simulator.'],
+    ['Czy działa w duo?','Does it work in duos?','Tak – szanse walki, podpowiedzi dla partnera i osobne statystyki duo.','Yes – combat odds, partner tips and separate duos stats.'],
+    ['Jak odinstalować?','How do I uninstall?','Otwórz menu Trenera (zębatka ⚙ albo skrót na pulpicie) → „Odinstaluj…” na dole.','Open the app menu (⚙ gear or the desktop shortcut) → “Uninstall…” at the bottom.']
+  ];
+  document.getElementById('faqLista').innerHTML = faq.map(f =>
+    `<details><summary><span class="pl">${f[0]}</span><span class="en">${f[1]}</span></summary><p class="pl">${f[2]}</p><p class="en">${f[3]}</p></details>`).join('');
+
+  // Link do kupna
+  const kup = document.getElementById('kupLink');
+  if (LINK_PLATNOSCI) { kup.href = LINK_PLATNOSCI; kup.target = '_blank'; kup.rel = 'noopener'; }
+
+  // Jezyk: zapamietany wybor, potem jezyk przegladarki
+  const ustaw = l => { document.documentElement.lang = l; document.title = l === 'en' ? 'Trener Ustawki – Battlegrounds Coach for Hearthstone' : 'Trener Ustawki – trener i tracker do Hearthstone Battlegrounds'; try { localStorage.setItem('jezyk', l); } catch (e) {} };
+  let start = 'pl';
+  try { start = localStorage.getItem('jezyk') || ((navigator.language || 'pl').toLowerCase().startsWith('pl') ? 'pl' : 'en'); } catch (e) {}
+  ustaw(start);
+  document.querySelectorAll('.jezyk button').forEach(b => b.addEventListener('click', () => ustaw(b.dataset.lang)));
+}
+</script>
+<div id="lupa"><img alt=""></div>
+<script>
+{
+  const lupa = document.getElementById('lupa'), duzy = lupa.querySelector('img');
+  document.querySelectorAll('.galeria img, img.powieksz').forEach(im => im.addEventListener('click', () => { duzy.src = im.src; duzy.alt = im.alt; lupa.style.display = 'flex'; }));
+  lupa.addEventListener('click', () => { lupa.style.display = 'none'; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') lupa.style.display = 'none'; });
+}
+</script>
+<!-- Cloudflare Web Analytics: bez cookies, bez śledzenia osób -->
+<script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "b1b20850bf474de7bd47d4e400dce8fb"}'></script>
+</body>
+</html>
